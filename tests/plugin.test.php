@@ -56,6 +56,11 @@ function get_queried_object_id() { return $GLOBALS['len_queried_id']; }
 function get_post( $id ) { return isset( $GLOBALS['len_posts'][ (int) $id ] ) ? $GLOBALS['len_posts'][ (int) $id ] : null; }
 function get_posts( $args = array() ) { $GLOBALS['len_queries'][] = $args; return $GLOBALS['len_query_result']; }
 function get_the_title( $id ) { return isset( $GLOBALS['len_posts'][ (int) $id ] ) ? $GLOBALS['len_posts'][ (int) $id ]->post_title : ''; }
+function get_term( $id, $taxonomy = '' ) {
+    $names = array( 10 => 'Drawing', 11 => 'Beginner', 12 => 'Composition', 13 => 'Paper' );
+    $id = (int) $id;
+    return isset( $names[ $id ] ) ? (object) array( 'term_id' => $id, 'name' => $names[ $id ], 'taxonomy' => $taxonomy ) : null;
+}
 function get_permalink( $id = 0 ) { return 'https://example.test/exercise/' . (int) $id . '/'; }
 function get_post_meta( $id, $key, $single = false ) { return $GLOBALS['len_meta'][ (int) $id ][ $key ] ?? ''; }
 function post_password_required( $id = null ) { return ! empty( $GLOBALS['len_password'] ); }
@@ -103,8 +108,8 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
 
     // Header and lifecycle hooks.
     $header = file_get_contents( dirname( __DIR__ ) . '/lexicon-exercises.php' );
-    ok( false !== strpos( $header, 'Version: 1.0.1' ), 'Header version is 1.0.1' );
-    same( '1.0.1', LEN_VERSION, 'Version constant matches header' );
+    ok( false !== strpos( $header, 'Version: 1.1.0' ), 'Header version is 1.1.0' );
+    same( '1.1.0', LEN_VERSION, 'Version constant matches header' );
     ok( false !== strpos( $header, 'Requires at least: 6.2' ), 'WordPress minimum is declared' );
     ok( false !== strpos( $header, 'Requires PHP: 7.4' ), 'PHP minimum is declared' );
     ok( false !== strpos( $header, 'Lexicon-Core-Min: 0.5.0' ), 'Core minimum is declared' );
@@ -121,7 +126,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( isset( $modules['lexicon-exercises'] ), 'Module is registered with Core' );
     $module = $modules['lexicon-exercises'];
     same( 'Lexicon Exercises', $module['name'], 'Module name' );
-    same( '1.0.1', $module['version'], 'Module version' );
+    same( '1.1.0', $module['version'], 'Module version' );
     same( 'lexicon-exercises/lexicon-exercises.php', $module['plugin_file'], 'Module plugin file' );
     same( 'active', $module['status'], 'Module status' );
     same( 70, $module['order'], 'Module order' );
@@ -132,7 +137,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
 
     // Core Field Setup requirements.
     $definitions = LEN_Plugin::field_requirements();
-    same( 8, count( $definitions ), 'Eight exercise field requirements are registered' );
+    same( 12, count( $definitions ), 'Twelve exercise field requirements are registered' );
     foreach ( $definitions as $id => $definition ) {
         same( 'lexicon-exercises', \LexiconCore\FieldRequirements::$registered[ $id ]['module'], "$id registered by Exercises" );
         same( array( 'lexicon_exercise' ), $definition['post_type'], "$id post type" );
@@ -149,8 +154,12 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     same( array( 'gallery' ), $definitions['exercise.reference_images']['acf_types'], 'Reference images type' );
     same( 'array', $definitions['exercise.reference_images']['return_format'], 'Reference images return format' );
     same( array( 'text' ), $definitions['exercise.estimated_duration']['acf_types'], 'Estimated duration type' );
-    same( array( 'select' ), $definitions['exercise.difficulty']['acf_types'], 'Difficulty type' );
-    same( array( 'beginner', 'intermediate', 'advanced' ), $definitions['exercise.difficulty']['choices'], 'Difficulty choices' );
+    same( array( 'taxonomy' ), $definitions['exercise.difficulty']['acf_types'], 'Difficulty uses a taxonomy field' );
+    same( 'id', $definitions['exercise.difficulty']['return_format'], 'Difficulty returns term ID' );
+    same( array( 'taxonomy' ), $definitions['exercise.exercise_type']['acf_types'], 'Exercise type uses a taxonomy field' );
+    same( array( 'taxonomy' ), $definitions['exercise.medium']['acf_types'], 'Medium uses a taxonomy field' );
+    same( array( 'taxonomy' ), $definitions['exercise.skill']['acf_types'], 'Skill uses a taxonomy field' );
+    same( array( 'taxonomy' ), $definitions['exercise.subject']['acf_types'], 'Subject uses the shared taxonomy field' );
     same( array( 'relationship' ), $definitions['exercise.related_terms']['acf_types'], 'Related terms type' );
     same( 'object', $definitions['exercise.related_terms']['return_format'], 'Related terms return format' );
     same( 'art_term', $definitions['exercise.related_terms']['target'], 'Related terms target' );
@@ -214,7 +223,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     same( 'post', $post_type['singular_capability_name'] ?? '', 'Post type singular capability base' );
     same( 'posts', $post_type['plural_capability_name'] ?? '', 'Post type plural capability base' );
     same( array( 'title', 'page-attributes' ), $post_type['supports'] ?? null, 'Post type supports title and order only' );
-    same( array(), $post_type['taxonomies'] ?? null, 'Post type does not register a taxonomy' );
+    same( array( 'subject', 'exercise_type', 'exercise_difficulty', 'exercise_medium', 'exercise_skill' ), $post_type['taxonomies'] ?? null, 'Post type associates the shared Subject and exercise taxonomies through ACF' );
     same( false, $post_type['has_archive'] ?? null, 'Post type has no archive' );
     same( '', $post_type['has_archive_slug'] ?? null, 'Post type archive slug is empty' );
     same( 'custom_permalink', $post_type['rewrite']['permalink_rewrite'] ?? '', 'Post type uses a custom rewrite slug' );
@@ -235,13 +244,32 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     $group = $json[0];
     same( 'group_lexicon_exercises', $group['key'], 'JSON group key' );
     same( 'Lexicon Exercises', $group['title'], 'JSON group title' );
-    same( 8, count( $group['fields'] ), 'JSON group has eight fields' );
-    same( array( 'short_description', 'learning_objective', 'materials', 'instructions', 'reference_images', 'estimated_duration', 'difficulty', 'related_terms' ), array_column( $group['fields'], 'name' ), 'JSON field names and order' );
-    same( array( 'textarea', 'textarea', 'textarea', 'wysiwyg', 'gallery', 'text', 'select', 'relationship' ), array_column( $group['fields'], 'type' ), 'JSON field types' );
+    same( 12, count( $group['fields'] ), 'JSON group has twelve fields' );
+    same( array( 'short_description', 'learning_objective', 'materials', 'instructions', 'reference_images', 'estimated_duration', 'difficulty_term', 'exercise_type', 'exercise_medium', 'exercise_skill', 'subject', 'related_terms' ), array_column( $group['fields'], 'name' ), 'JSON field names and order' );
+    same( array( 'textarea', 'textarea', 'textarea', 'wysiwyg', 'gallery', 'text', 'taxonomy', 'taxonomy', 'taxonomy', 'taxonomy', 'taxonomy', 'relationship' ), array_column( $group['fields'], 'type' ), 'JSON field types' );
+    same( 'field_exercise_difficulty', $group['fields'][6]['key'], 'Difficulty keeps its existing ACF field key' );
+    same( 'exercise_difficulty', $group['fields'][6]['taxonomy'], 'Difficulty field uses the difficulty taxonomy' );
+    same( 'subject', $group['fields'][10]['taxonomy'], 'Subject field reuses the existing Subject taxonomy' );
+    same( 1, $group['fields'][6]['save_terms'], 'Difficulty field saves taxonomy terms' );
     same( 1, $group['show_in_rest'], 'JSON REST exposure' );
     same( 'lexicon_exercise', $group['location'][0][0]['value'], 'JSON location post type' );
-    same( 1, $group['fields'][7]['multiple'], 'JSON related terms is multiple' );
-    same( array( 'art_term' ), $group['fields'][7]['post_type'], 'JSON related terms post type' );
+    same( 1, $group['fields'][11]['multiple'], 'JSON related terms is multiple' );
+    same( array( 'art_term' ), $group['fields'][11]['post_type'], 'JSON related terms post type' );
+
+    // Importable ACF JSON for the four exercise taxonomies. Subject is reused, not duplicated.
+    foreach ( array( 'exercise_type' => 'Exercise Types', 'exercise_difficulty' => 'Difficulty', 'exercise_medium' => 'Mediums', 'exercise_skill' => 'Skills' ) as $taxonomy_key => $taxonomy_title ) {
+        $tax_path = dirname( __DIR__ ) . '/acf-json/taxonomy_' . $taxonomy_key . '.json';
+        ok( is_file( $tax_path ), 'ACF taxonomy JSON exists: ' . $taxonomy_key );
+        $tax_json = json_decode( file_get_contents( $tax_path ), true );
+        same( 'taxonomy_' . $taxonomy_key, $tax_json['key'] ?? '', 'Taxonomy JSON key: ' . $taxonomy_key );
+        same( $taxonomy_title, $tax_json['title'] ?? '', 'Taxonomy JSON title: ' . $taxonomy_key );
+        same( $taxonomy_key, $tax_json['taxonomy'] ?? '', 'Taxonomy JSON key matches taxonomy: ' . $taxonomy_key );
+        same( array( 'lexicon_exercise' ), $tax_json['object_type'] ?? null, 'Taxonomy JSON object type: ' . $taxonomy_key );
+        same( true, $tax_json['active'] ?? null, 'Taxonomy JSON is active: ' . $taxonomy_key );
+        same( true, $tax_json['show_in_rest'] ?? null, 'Taxonomy JSON is exposed in REST: ' . $taxonomy_key );
+        same( true, $tax_json['public'] ?? null, 'Taxonomy JSON is public: ' . $taxonomy_key );
+    }
+    ok( ! is_file( dirname( __DIR__ ) . '/acf-json/taxonomy_subject.json' ), 'No duplicate Subject taxonomy JSON exists' );
 
     // Exercise fixtures. Two terms share one exercise post.
     $GLOBALS['len_posts'] = array(
@@ -266,6 +294,8 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
             ),
             'estimated_duration' => '45 minutes',
             'difficulty' => 'intermediate',
+            'exercise_type' => array( 10 ),
+            'subject' => array( 12 ),
             'related_terms' => array(
                 (object) array( 'ID' => 42, 'post_title' => 'Impasto' ),
                 (object) array( 'ID' => 43, 'post_title' => 'Brushwork' ),
@@ -333,6 +363,8 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( false !== strpos( $single, 'Instructions' ) && false !== strpos( $single, 'Apply with one stroke.' ), 'Single instructions' );
     ok( false !== strpos( $single, 'https://example.test/img/impasto.jpg' ), 'Single reference image' );
     ok( false !== strpos( $single, '45 minutes' ) && false !== strpos( $single, 'Intermediate' ), 'Single duration and difficulty' );
+    ok( false !== strpos( $single, 'Exercise Type' ) && false !== strpos( $single, 'Drawing' ), 'Single renders taxonomy terms' );
+    ok( false !== strpos( $single, 'Subject' ) && false !== strpos( $single, 'Composition' ), 'Single renders shared Subject terms' );
     ok( false !== strpos( $single, 'Related Art Terms' ) && false !== strpos( $single, 'Impasto' ) && false !== strpos( $single, 'Brushwork' ), 'Single related art terms' );
     $GLOBALS['len_singular'] = null;
 
@@ -365,6 +397,28 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     same( 'https://example.test/exercise/501/', $by_term[42][0]['url'], 'Summary contains URL' );
     same( '45 minutes', $by_term[42][0]['estimated_duration'], 'Summary contains duration' );
     same( 'intermediate', $by_term[42][0]['difficulty'], 'Summary contains difficulty' );
+    same( array( 'Drawing' ), $by_term[42][0]['taxonomies']['exercise_type'], 'Summary contains taxonomy terms' );
+
+    // Taxonomy filtering builds a tax_query for the mapped Exercise CPT.
+    $GLOBALS['len_queries'] = array();
+    \LexiconExercises\Exercises::for_term( 42, array( 'difficulty' => 11, 'exercise_type' => 10, 'subject' => 'composition' ) );
+    $filtered_query = end( $GLOBALS['len_queries'] );
+    ok( isset( $filtered_query['tax_query'] ) && 4 === count( $filtered_query['tax_query'] ), 'Taxonomy filters add three tax_query clauses plus relation' );
+    $clauses = array();
+    foreach ( $filtered_query['tax_query'] as $clause ) {
+        if ( is_array( $clause ) && isset( $clause['taxonomy'] ) ) {
+            $clauses[ $clause['taxonomy'] ] = $clause;
+        }
+    }
+    same( 'term_id', $clauses['exercise_difficulty']['field'], 'Numeric difficulty filter uses term ID' );
+    same( 11, $clauses['exercise_difficulty']['terms'], 'Difficulty filter keeps the term ID' );
+    same( 'slug', $clauses['subject']['field'], 'Slug subject filter uses slug' );
+    same( 'composition', $clauses['subject']['terms'], 'Subject filter keeps the slug' );
+    \LexiconCore\TypeMapping::$post_types['post_type.practical_exercises'] = 'exercise_custom';
+    $mapped_query = \LexiconExercises\Exercises::query_args( 0, array() );
+    same( 'exercise_custom', $mapped_query['post_type'], 'Query resolves the mapped Exercise post type' );
+    \LexiconCore\TypeMapping::$post_types = array();
+    \LexiconCore\TypeMapping::$taxonomies = array();
     $GLOBALS['len_query_result'] = array();
     $empty_terms = \LexiconExercises\Exercises::for_terms( array( 999 ) );
     same( array(), $empty_terms, 'Terms without exercises are omitted' );

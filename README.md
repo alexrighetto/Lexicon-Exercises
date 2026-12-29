@@ -2,7 +2,29 @@
 
 Practical art exercises linked to Lexicon art terms.
 
-Version **1.0.1**. Repository: https://github.com/alexrighetto/Lexicon-Exercises
+Version **1.1.0**. Repository: https://github.com/alexrighetto/Lexicon-Exercises
+
+## 1.1.0 — ACF taxonomies and Core type mapping
+
+Lexicon Exercises 1.1.0 adds ACF JSON taxonomies and resolves its post type and taxonomies through Lexicon Core 0.7.0 when available (canonical fallbacks: `lexicon_exercise`, `exercise_*`, `subject`).
+
+- Importable ACF JSON files:
+  - [Post type: lexicon_exercise](acf-json/post_type_lexicon_exercise.json)
+  - [Exercise Type](acf-json/taxonomy_exercise_type.json)
+  - [Difficulty](acf-json/taxonomy_exercise_difficulty.json)
+  - [Medium](acf-json/taxonomy_exercise_medium.json)
+  - [Skill](acf-json/taxonomy_exercise_skill.json)
+  - [Exercise field group](acf-json/group_lexicon_exercises.json)
+- The existing `subject` taxonomy is reused through the post type definition and a Subject taxonomy field. No duplicate Subject taxonomy JSON exists.
+- The Difficulty select field is replaced by a Difficulty taxonomy field. Its ACF field key is preserved; the legacy `difficulty` post meta stays stored until migration or removal is explicitly approved, and templates read it as a fallback.
+- Exercise queries accept taxonomy filters (`exercise_type`, `difficulty`, `medium`, `skill`, `subject`) and the shortcode accepts the same attributes. The single template shows taxonomy terms.
+
+### Installation
+
+1. Keep Lexicon Core 0.7.0 or newer active for Post Type Mapping and Taxonomy Mapping in **Lexicon Settings → Field Setup**.
+2. In ACF → Tools → Import, import `post_type_lexicon_exercise.json`, then the four `taxonomy_exercise_*.json` files, then `group_lexicon_exercises.json`. Importing only the field group does not register the taxonomies.
+3. Confirm **Field Setup** shows the mapped post type and all five taxonomies as Mapped. Map the exercise field requirements if they are not mapped yet.
+4. No content migration, URL change or automatic meta deletion occurs.
 
 ## Requirements
 

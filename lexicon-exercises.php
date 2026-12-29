@@ -3,7 +3,7 @@
  * Plugin Name: Lexicon Exercises
  * Plugin URI: https://github.com/alexrighetto/Lexicon-Exercises
  * Description: Practical art exercises linked to Lexicon art terms.
- * Version: 1.0.1
+ * Version: 1.1.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Lexicon-Core-Min: 0.5.0
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-if ( ! defined( 'LEN_VERSION' ) ) { define( 'LEN_VERSION', '1.0.1' ); }
+if ( ! defined( 'LEN_VERSION' ) ) { define( 'LEN_VERSION', '1.1.0' ); }
 if ( ! defined( 'LEN_FILE' ) ) { define( 'LEN_FILE', __FILE__ ); }
 if ( ! defined( 'LEN_DIR' ) ) { define( 'LEN_DIR', __DIR__ . '/' ); }
 

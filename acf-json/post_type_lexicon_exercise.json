@@ -70,7 +70,13 @@
     "title",
     "page-attributes"
   ],
-  "taxonomies": [],
+  "taxonomies": [
+    "subject",
+    "exercise_type",
+    "exercise_difficulty",
+    "exercise_medium",
+    "exercise_skill"
+  ],
   "has_archive": false,
   "has_archive_slug": "",
   "rewrite": {

@@ -12,6 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class LEN_Plugin {
     const CORE_MIN = '0.5.0';
     const FIELD_SETUP_MIN = '0.6.9';
+    const TYPE_MAPPING_MIN = '0.7.0';
     const POST_TYPE = 'lexicon_exercise';
     const GROUP = 'exercises.exercise_entry';
     const REQUIREMENT_PREFIX = 'exercise.';
@@ -36,6 +37,30 @@ final class LEN_Plugin {
         return method_exists( '\LexiconCore\FieldRequirements', 'register' ) && method_exists( '\LexiconCore\FieldSetup', 'mappings' );
     }
 
+    public static function type_mapping_available(): bool {
+        if ( ! class_exists( '\LexiconCore\TypeMapping' ) || ! method_exists( '\LexiconCore\TypeMapping', 'post_type' ) ) {
+            return false;
+        }
+        if ( class_exists( '\LexiconCore\Core' ) && method_exists( '\LexiconCore\Core', 'version' ) ) {
+            try {
+                if ( ! version_compare( \LexiconCore\Core::version(), self::TYPE_MAPPING_MIN, '>=' ) ) {
+                    return false;
+                }
+            } catch ( \Throwable $e ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static function post_type(): string {
+        return \LexiconExercises\Exercises::post_type();
+    }
+
+    public static function taxonomy( string $canonical ): string {
+        return \LexiconExercises\Exercises::taxonomy( $canonical );
+    }
+
     public static function on_plugins_loaded(): void {
         if ( ! self::core_available() ) {
             return;
@@ -54,7 +79,7 @@ final class LEN_Plugin {
         \LexiconCore\ModuleRegistry::register( array(
             'id'          => 'lexicon-exercises',
             'name'        => 'Lexicon Exercises',
-            'version'     => defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.0.1',
+            'version'     => defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.1.0',
             'description' => 'Practical art exercises linked to Lexicon art terms.',
             'core_min'    => self::CORE_MIN,
             'plugin_file' => 'lexicon-exercises/lexicon-exercises.php',
@@ -143,11 +168,42 @@ final class LEN_Plugin {
             self::REQUIREMENT_PREFIX . 'difficulty' => array_merge( $base, array(
                 'id'            => self::REQUIREMENT_PREFIX . 'difficulty',
                 'label'         => 'Difficulty',
-                'description'   => 'Exercise difficulty level.',
-                'acf_types'     => array( 'select' ),
-                'return_format' => 'string',
-                'validation'    => array( 'string' ),
-                'choices'       => array( 'beginner', 'intermediate', 'advanced' ),
+                'description'   => 'Exercise difficulty taxonomy term. The old select field values stay stored and are read as a fallback.',
+                'acf_types'     => array( 'taxonomy' ),
+                'return_format' => 'id',
+                'validation'    => array( 'integer' ),
+            ) ),
+            self::REQUIREMENT_PREFIX . 'exercise_type' => array_merge( $base, array(
+                'id'            => self::REQUIREMENT_PREFIX . 'exercise_type',
+                'label'         => 'Exercise type',
+                'description'   => 'Exercise type taxonomy terms.',
+                'acf_types'     => array( 'taxonomy' ),
+                'return_format' => 'id',
+                'validation'    => array( 'array' ),
+            ) ),
+            self::REQUIREMENT_PREFIX . 'medium' => array_merge( $base, array(
+                'id'            => self::REQUIREMENT_PREFIX . 'medium',
+                'label'         => 'Medium',
+                'description'   => 'Exercise medium taxonomy terms.',
+                'acf_types'     => array( 'taxonomy' ),
+                'return_format' => 'id',
+                'validation'    => array( 'array' ),
+            ) ),
+            self::REQUIREMENT_PREFIX . 'skill' => array_merge( $base, array(
+                'id'            => self::REQUIREMENT_PREFIX . 'skill',
+                'label'         => 'Skill',
+                'description'   => 'Exercise skill taxonomy terms.',
+                'acf_types'     => array( 'taxonomy' ),
+                'return_format' => 'id',
+                'validation'    => array( 'array' ),
+            ) ),
+            self::REQUIREMENT_PREFIX . 'subject' => array_merge( $base, array(
+                'id'            => self::REQUIREMENT_PREFIX . 'subject',
+                'label'         => 'Subject',
+                'description'   => 'Reuses the existing Subject taxonomy terms.',
+                'acf_types'     => array( 'taxonomy' ),
+                'return_format' => 'id',
+                'validation'    => array( 'array' ),
             ) ),
             self::REQUIREMENT_PREFIX . 'related_terms' => array_merge( $base, array(
                 'id'            => self::REQUIREMENT_PREFIX . 'related_terms',
@@ -179,7 +235,7 @@ final class LEN_Plugin {
     }
 
     public static function single_content( $content ) {
-        if ( ! function_exists( 'is_singular' ) || ! is_singular( LEN_Plugin::POST_TYPE ) ) {
+        if ( ! function_exists( 'is_singular' ) || ! is_singular( LEN_Plugin::post_type() ) ) {
             return $content;
         }
         $post_id = function_exists( 'get_the_ID' ) ? (int) get_the_ID() : 0;
@@ -190,7 +246,7 @@ final class LEN_Plugin {
     }
 
     public static function enqueue_assets(): void {
-        if ( ! function_exists( 'is_singular' ) || ! is_singular( self::POST_TYPE ) ) {
+        if ( ! function_exists( 'is_singular' ) || ! is_singular( self::post_type() ) ) {
             return;
         }
         \LexiconExercises\Exercises::enqueue_assets();

@@ -50,6 +50,18 @@ namespace LexiconCore {
             return $result['allowed'] ? self::DECISION_ALLOW : self::DECISION_DENY;
         }
     }
+    class TypeMapping {
+        public static $post_types = array();
+        public static $taxonomies = array();
+        public static function post_type( $id ) {
+            if ( isset( self::$post_types[ $id ] ) ) { return self::$post_types[ $id ]; }
+            if ( 'post_type.art_term' === $id ) { return 'art_term'; }
+            if ( 'post_type.practical_exercises' === $id ) { return 'lexicon_exercise'; }
+            if ( 'post_type.learning_paths' === $id ) { return 'la_learning_path'; }
+            return $id;
+        }
+        public static function taxonomy( $id ) { return isset( self::$taxonomies[ $id ] ) ? self::$taxonomies[ $id ] : $id; }
+    }
     class Tokens {
         public static $enqueued = 0;
         public static function enqueue() { self::$enqueued++; }
