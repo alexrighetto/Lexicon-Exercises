@@ -79,7 +79,7 @@ final class LEN_Plugin {
         \LexiconCore\ModuleRegistry::register( array(
             'id'          => 'lexicon-exercises',
             'name'        => 'Lexicon Exercises',
-            'version'     => defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.1.0',
+            'version'     => defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.2.0',
             'description' => 'Practical art exercises linked to Lexicon art terms.',
             'core_min'    => self::CORE_MIN,
             'plugin_file' => 'lexicon-exercises/lexicon-exercises.php',
@@ -234,6 +234,30 @@ final class LEN_Plugin {
         return \LexiconExercises\Exercises::render_list( is_array( $attributes ) ? $attributes : array() );
     }
 
+    public static function render_practice_shortcode( $attributes = array() ): string {
+        return \LexiconExercises\Exercises::render_practice( is_array( $attributes ) ? $attributes : array() );
+    }
+
+    /** Strip denied fields from exercise REST responses and disable REST caches when policies apply. */
+    public static function register_rest_filters(): void {
+        if ( function_exists( 'add_filter' ) ) {
+            add_filter( 'rest_prepare_' . self::post_type(), array( '\LexiconExercises\Exercises', 'rest_prepare' ), 20, 3 );
+            if ( \LexiconExercises\Authorization::active() ) {
+                add_filter( 'rest_send_nocache_headers', '__return_true' );
+            }
+        }
+    }
+
+    /** Send no-cache headers for singular exercise pages when access can vary by visitor. */
+    public static function cache_headers(): void {
+        if ( ! \LexiconExercises\Authorization::active() && ! function_exists( 'pmpro_has_membership_access' ) ) {
+            return;
+        }
+        if ( function_exists( 'is_singular' ) && is_singular( self::post_type() ) ) {
+            \LexiconExercises\Exercises::protect_page_cache();
+        }
+    }
+
     public static function single_content( $content ) {
         if ( ! function_exists( 'is_singular' ) || ! is_singular( LEN_Plugin::post_type() ) ) {
             return $content;
@@ -246,6 +270,10 @@ final class LEN_Plugin {
     }
 
     public static function enqueue_assets(): void {
+        if ( defined( 'LEN_FILE' ) && function_exists( 'plugin_dir_url' ) && function_exists( 'wp_enqueue_style' ) ) {
+            $version = defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.2.0';
+            wp_enqueue_style( 'lexicon-exercises', plugin_dir_url( LEN_FILE ) . 'assets/exercises.css', array(), $version );
+        }
         if ( ! function_exists( 'is_singular' ) || ! is_singular( self::post_type() ) ) {
             return;
         }

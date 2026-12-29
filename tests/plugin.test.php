@@ -65,6 +65,32 @@ function get_permalink( $id = 0 ) { return 'https://example.test/exercise/' . (i
 function get_post_meta( $id, $key, $single = false ) { return $GLOBALS['len_meta'][ (int) $id ][ $key ] ?? ''; }
 function post_password_required( $id = null ) { return ! empty( $GLOBALS['len_password'] ); }
 function pmpro_has_membership_access( $id = null, $user = 0, $levels = false ) { return true; }
+function get_terms( $args = array() ) {
+    $taxonomy = isset( $args['taxonomy'] ) ? $args['taxonomy'] : '';
+    $map = array(
+        'subject'             => array( array( 'term_id' => 12, 'name' => 'Composition', 'slug' => 'composition' ) ),
+        'exercise_type'       => array( array( 'term_id' => 10, 'name' => 'Drawing', 'slug' => 'drawing' ) ),
+        'exercise_difficulty' => array( array( 'term_id' => 11, 'name' => 'Beginner', 'slug' => 'beginner' ) ),
+        'exercise_medium'     => array( array( 'term_id' => 13, 'name' => 'Paper', 'slug' => 'paper' ) ),
+        'exercise_skill'      => array( array( 'term_id' => 14, 'name' => 'Brushwork', 'slug' => 'brushwork' ) ),
+    );
+    $out = array();
+    foreach ( isset( $map[ $taxonomy ] ) ? $map[ $taxonomy ] : array() as $row ) {
+        $out[] = (object) $row;
+    }
+    return $out;
+}
+function get_the_post_thumbnail_url( $id = 0, $size = 'post-thumbnail' ) { return 501 === (int) $id ? 'https://example.test/img/featured.jpg' : false; }
+function nocache_headers() { $GLOBALS['len_nocache'] = ( $GLOBALS['len_nocache'] ?? 0 ) + 1; }
+class WP_REST_Response {
+    public $data;
+    public $status;
+    public $headers = array();
+    public function __construct( $data = null, $status = 200 ) { $this->data = $data; $this->status = $status; }
+    public function get_data() { return $this->data; }
+    public function set_data( $data ) { $this->data = $data; }
+    public function get_status() { return $this->status; }
+}
 function get_field( $key, $post_id = 0 ) { return array_key_exists( $key, $GLOBALS['len_fields'][ (int) $post_id ] ?? array() ) ? $GLOBALS['len_fields'][ (int) $post_id ][ $key ] : false; }
 function acf_get_field_group( $key ) { return false; }
 function acf_get_field_groups() { return array(); }
@@ -76,7 +102,7 @@ function esc_html( $value ) { return htmlspecialchars( (string) $value, ENT_QUOT
 function esc_attr( $value ) { return htmlspecialchars( (string) $value, ENT_QUOTES, 'UTF-8' ); }
 function esc_url( $url ) { return htmlspecialchars( (string) $url, ENT_QUOTES, 'UTF-8' ); }
 function apply_filters( $hook, $value ) { return $value; }
-function do_action( $hook ) {}
+function do_action( $hook, ...$args ) { $GLOBALS['len_actions_fired'][] = $hook; }
 function wp_enqueue_style( $handle, $src = '', $deps = array(), $ver = false ) {}
 function wp_enqueue_script( $handle, $src = '', $deps = array(), $ver = false, $in_footer = false ) {}
 function wp_register_style( $handle, $src = '', $deps = array(), $ver = false ) {}
@@ -108,8 +134,8 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
 
     // Header and lifecycle hooks.
     $header = file_get_contents( dirname( __DIR__ ) . '/lexicon-exercises.php' );
-    ok( false !== strpos( $header, 'Version: 1.1.0' ), 'Header version is 1.1.0' );
-    same( '1.1.0', LEN_VERSION, 'Version constant matches header' );
+    ok( false !== strpos( $header, 'Version: 1.2.0' ), 'Header version is 1.2.0' );
+    same( '1.2.0', LEN_VERSION, 'Version constant matches header' );
     ok( false !== strpos( $header, 'Requires at least: 6.2' ), 'WordPress minimum is declared' );
     ok( false !== strpos( $header, 'Requires PHP: 7.4' ), 'PHP minimum is declared' );
     ok( false !== strpos( $header, 'Lexicon-Core-Min: 0.5.0' ), 'Core minimum is declared' );
@@ -117,6 +143,9 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( ! isset( $GLOBALS['len_actions']['init'] ), 'Plugin does not register the CPT on init' );
     ok( ! isset( $GLOBALS['len_actions']['acf/init'] ), 'Plugin does not register field groups on acf/init' );
     ok( isset( $GLOBALS['len_shortcodes']['lexicon_exercises'] ), 'Exercise listing shortcode is registered' );
+    ok( isset( $GLOBALS['len_shortcodes']['lexicon_practice'] ), 'Practice library shortcode is registered' );
+    ok( isset( $GLOBALS['len_actions']['rest_api_init'] ), 'REST guard hook is registered' );
+    ok( isset( $GLOBALS['len_actions']['send_headers'] ), 'Exercise cache header hook is registered' );
     ok( isset( $GLOBALS['len_filters']['the_content'] ), 'Single exercise content filter is registered' );
     ok( isset( $GLOBALS['len_actions']['lexicon_core_field_policies_saved'] ), 'Core policy cache hook is registered' );
 
@@ -126,7 +155,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( isset( $modules['lexicon-exercises'] ), 'Module is registered with Core' );
     $module = $modules['lexicon-exercises'];
     same( 'Lexicon Exercises', $module['name'], 'Module name' );
-    same( '1.1.0', $module['version'], 'Module version' );
+    same( '1.2.0', $module['version'], 'Module version' );
     same( 'lexicon-exercises/lexicon-exercises.php', $module['plugin_file'], 'Module plugin file' );
     same( 'active', $module['status'], 'Module status' );
     same( 70, $module['order'], 'Module order' );
@@ -222,7 +251,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     same( false, $post_type['rename_capabilities'] ?? null, 'Post type keeps standard capabilities' );
     same( 'post', $post_type['singular_capability_name'] ?? '', 'Post type singular capability base' );
     same( 'posts', $post_type['plural_capability_name'] ?? '', 'Post type plural capability base' );
-    same( array( 'title', 'page-attributes' ), $post_type['supports'] ?? null, 'Post type supports title and order only' );
+    same( array( 'title', 'page-attributes', 'thumbnail' ), $post_type['supports'] ?? null, 'Post type supports title, order and featured image' );
     same( array( 'subject', 'exercise_type', 'exercise_difficulty', 'exercise_medium', 'exercise_skill' ), $post_type['taxonomies'] ?? null, 'Post type associates the shared Subject and exercise taxonomies through ACF' );
     same( false, $post_type['has_archive'] ?? null, 'Post type has no archive' );
     same( '', $post_type['has_archive_slug'] ?? null, 'Post type archive slug is empty' );
@@ -437,6 +466,82 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     \LexiconCore\Tokens::$enqueued = 0;
     \LexiconExercises\Exercises::render_single( 501 );
     ok( \LexiconCore\Tokens::$enqueued >= 1, 'Core Design System assets are enqueued for exercise pages' );
+
+    // Practice library shortcode: dynamic taxonomy terms, cards, search and filters.
+    $GLOBALS['len_query_result'] = array( 501, 502 );
+    $_GET = array();
+    $practice = \LexiconExercises\Exercises::render_practice();
+    ok( false !== strpos( $practice, 'lx-scope lx-exercises lx-practice' ), 'Practice library uses Design System scope' );
+    ok( false !== strpos( $practice, 'Practice Library' ), 'Practice library heading is rendered' );
+    ok( false !== strpos( $practice, 'name="lx_practice_search"' ), 'Practice library has search input' );
+    ok( false !== strpos( $practice, 'name="lx_practice_subject"' ), 'Practice library has Subject filter' );
+    ok( false !== strpos( $practice, 'name="lx_practice_exercise_type"' ), 'Practice library has Exercise Type filter' );
+    ok( false !== strpos( $practice, 'name="lx_practice_difficulty"' ), 'Practice library has Difficulty filter' );
+    ok( false !== strpos( $practice, 'name="lx_practice_medium"' ), 'Practice library has Medium filter' );
+    ok( false !== strpos( $practice, 'name="lx_practice_skill"' ), 'Practice library has Skill filter' );
+    ok( false !== strpos( $practice, 'Composition' ) && false !== strpos( $practice, 'Drawing' ) && false !== strpos( $practice, 'Beginner' ) && false !== strpos( $practice, 'Paper' ) && false !== strpos( $practice, 'Brushwork' ), 'Practice filters list dynamically discovered taxonomy terms' );
+    ok( false !== strpos( $practice, 'https://example.test/img/featured.jpg' ), 'Practice card shows featured thumbnail' );
+    ok( false !== strpos( $practice, 'Build an Impasto Study' ) && false !== strpos( $practice, 'https://example.test/exercise/501/' ), 'Practice card links to the exercise page' );
+    ok( false !== strpos( $practice, 'Spread thick paint with a palette knife.' ), 'Practice card shows the short description' );
+    ok( false !== strpos( $practice, 'Intermediate' ) && false !== strpos( $practice, '45 minutes' ), 'Practice card shows difficulty and duration' );
+    ok( false !== strpos( $practice, 'Dry Brush Warmup' ), 'Practice library lists all accessible exercises' );
+    ok( false !== strpos( $practice, 'lx-grid lx-grid--3 lx-practice-grid' ), 'Practice cards use the responsive Design System grid' );
+    ok( defined( 'DONOTCACHEPAGE' ) && ! empty( $GLOBALS['len_nocache'] ), 'Practice library requests private cache headers' );
+    ok( in_array( 'litespeed_control_set_nocache', $GLOBALS['len_actions_fired'] ?? array(), true ), 'Practice library clears LiteSpeed cache' );
+
+    // Filter values use mapped taxonomies and slugs.
+    $GLOBALS['len_queries'] = array();
+    $_GET = array( 'lx_practice_difficulty' => 'beginner', 'lx_practice_subject' => 'composition', 'lx_practice_search' => 'palette' );
+    $filtered_practice = \LexiconExercises\Exercises::practice();
+    same( array( 'subject' => 'composition', 'difficulty' => 'beginner' ), $filtered_practice['request']['filters'] ?? array(), 'Practice request keeps sanitized filters' );
+    same( 1, count( $filtered_practice['items'] ), 'Search matches only accessible summary text' );
+    same( 501, $filtered_practice['items'][0]['id'] ?? 0, 'Search returns the matching exercise' );
+    $practice_query = end( $GLOBALS['len_queries'] );
+    $clauses = array();
+    foreach ( isset( $practice_query['tax_query'] ) ? $practice_query['tax_query'] : array() as $clause ) {
+        if ( is_array( $clause ) && isset( $clause['taxonomy'] ) ) { $clauses[ $clause['taxonomy'] ] = $clause; }
+    }
+    same( 'exercise_difficulty', $clauses['exercise_difficulty']['taxonomy'] ?? '', 'Practice difficulty filter uses mapped taxonomy' );
+    same( 'slug', $clauses['exercise_difficulty']['field'] ?? '', 'Practice difficulty filter uses term slug' );
+    same( 'beginner', $clauses['exercise_difficulty']['terms'] ?? '', 'Practice difficulty filter keeps the requested term' );
+    same( 'subject', $clauses['subject']['taxonomy'] ?? '', 'Practice subject filter uses mapped taxonomy' );
+
+    $_GET = array( 'lx_practice_search' => 'no-such-exercise' );
+    $empty_practice = \LexiconExercises\Exercises::render_practice();
+    ok( false !== strpos( $empty_practice, 'No matching exercises.' ), 'Practice library shows an empty state' );
+    ok( false === strpos( $empty_practice, 'Build an Impasto Study' ), 'Practice search hides non-matching exercises' );
+    $_GET = array();
+
+    // Unauthorized exercises stay out of the library.
+    $GLOBALS['len_policy_gate'] = array( 'allowed' => false );
+    $denied_practice = \LexiconExercises\Exercises::render_practice();
+    ok( false === strpos( $denied_practice, 'Build an Impasto Study' ), 'Denied fields hide exercises from the practice library' );
+    $GLOBALS['len_policy_gate'] = null;
+
+    // REST responses remove denied fields and unauthorized content.
+    $GLOBALS['len_filters'] = array();
+    LEN_Plugin::register_rest_filters();
+    ok( isset( $GLOBALS['len_filters']['rest_prepare_lexicon_exercise']['20'][0] ), 'REST prepare filter is registered for exercise post type' );
+    ok( isset( $GLOBALS['len_filters']['rest_send_nocache_headers'] ), 'REST caches are disabled when field policies are active' );
+    $GLOBALS['len_denied_field'] = 'exercise.instructions';
+    $response = new WP_REST_Response( array( 'id' => 501, 'title' => array( 'rendered' => 'Build an Impasto Study' ), 'acf' => array( 'short_description' => 'Visible', 'instructions' => 'Hidden instructions', 'field_exercise_learning_objective' => 'Hidden objective' ) ), 200 );
+    $prepared = \LexiconExercises\Exercises::rest_prepare( $response, $GLOBALS['len_posts'][501], null );
+    $prepared_data = $prepared->get_data();
+    ok( isset( $prepared_data['acf']['short_description'] ), 'REST keeps allowed exercise fields' );
+    ok( ! isset( $prepared_data['acf']['instructions'] ), 'REST removes denied exercise instructions' );
+    $GLOBALS['len_denied_field'] = 'exercise.learning_objective';
+    $response = new WP_REST_Response( array( 'id' => 501, 'title' => array( 'rendered' => 'Build an Impasto Study' ), 'acf' => array( 'short_description' => 'Visible', 'field_exercise_learning_objective' => 'Hidden objective' ) ), 200 );
+    $prepared = \LexiconExercises\Exercises::rest_prepare( $response, $GLOBALS['len_posts'][501], null );
+    $prepared_data = $prepared->get_data();
+    ok( ! isset( $prepared_data['acf']['field_exercise_learning_objective'] ), 'REST removes denied ACF field keys' );
+    $GLOBALS['len_denied_field'] = '';
+    $GLOBALS['len_policy_gate'] = array( 'allowed' => false );
+    $response = new WP_REST_Response( array( 'id' => 501, 'title' => array( 'rendered' => 'Build an Impasto Study' ), 'acf' => array( 'short_description' => 'Secret' ) ), 200 );
+    $prepared = \LexiconExercises\Exercises::rest_prepare( $response, $GLOBALS['len_posts'][501], null );
+    $prepared_data = $prepared->get_data();
+    ok( ! isset( $prepared_data['acf'] ) && ! isset( $prepared_data['content'] ), 'REST returns only the baseline when the visitor cannot view any field' );
+    same( 501, $prepared_data['id'] ?? 0, 'REST baseline keeps the exercise ID' );
+    $GLOBALS['len_policy_gate'] = null;
 
     if ( $failures > 0 ) {
         fwrite( STDERR, "FAILED: $failures of $checks checks failed\n" );

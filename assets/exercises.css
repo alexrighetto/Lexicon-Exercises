@@ -1,0 +1,113 @@
+/* Lexicon Exercises — practice library and single exercise views. Scoped to Design System tokens. */
+.lx-scope.lx-exercises {
+    color: var(--lx-color-ink);
+    font-family: var(--lx-font-body);
+    line-height: var(--lx-line-height-ui);
+}
+.lx-exercises .lx-practice-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--lx-space-3);
+    margin-block: var(--lx-space-4);
+    padding: var(--lx-space-4);
+    background: var(--lx-color-surface);
+    border: 1px solid var(--lx-color-border);
+    border-radius: var(--lx-radius-sharp);
+}
+.lx-exercises .lx-practice-field {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lx-space-1);
+    min-width: min(100%, 180px);
+    flex: 1 1 180px;
+}
+.lx-exercises .lx-practice-field label {
+    font-family: var(--lx-font-mono);
+    font-size: var(--lx-font-size-meta);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--lx-color-editorial);
+}
+.lx-exercises .lx-practice-field input,
+.lx-exercises .lx-practice-field select {
+    min-height: 40px;
+    padding: var(--lx-space-2) var(--lx-space-3);
+    border: 1px solid var(--lx-color-border);
+    border-radius: var(--lx-radius-control);
+    background: var(--lx-color-paper);
+    color: var(--lx-color-ink);
+    font: inherit;
+}
+.lx-exercises .lx-practice-submit {
+    min-height: 40px;
+    padding: var(--lx-space-2) var(--lx-space-4);
+    border: 1px solid var(--lx-color-accent);
+    border-radius: var(--lx-radius-control);
+    background: var(--lx-color-accent);
+    color: var(--lx-color-paper);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+.lx-exercises .lx-practice-grid {
+    margin-block: var(--lx-space-4);
+}
+.lx-exercises .lx-practice-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--lx-color-paper);
+    border: 1px solid var(--lx-color-border);
+    border-radius: var(--lx-radius-sharp);
+    overflow: hidden;
+}
+.lx-exercises .lx-practice-thumbnail {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-bottom: 1px solid var(--lx-color-border);
+}
+.lx-exercises .lx-practice-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lx-space-2);
+    padding: var(--lx-space-4);
+    min-width: 0;
+}
+.lx-exercises .lx-practice-title {
+    margin: 0;
+    font-family: var(--lx-font-heading);
+    font-size: var(--lx-font-size-editorial-h4);
+    line-height: var(--lx-line-height-editorial);
+}
+.lx-exercises .lx-practice-title a {
+    color: var(--lx-color-editorial);
+    text-decoration: none;
+}
+.lx-exercises .lx-practice-title a:hover,
+.lx-exercises .lx-practice-title a:focus-visible {
+    text-decoration: underline;
+}
+.lx-exercises .lx-practice-description {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.lx-exercises .lx-practice-meta,
+.lx-exercises .lx-practice-empty {
+    margin: 0;
+    color: var(--lx-color-muted);
+    font-size: var(--lx-font-size-ui);
+}
+.lx-exercises .lx-practice-empty {
+    padding: var(--lx-space-4);
+    border: 1px solid var(--lx-color-border);
+    background: var(--lx-color-surface);
+}
+@media (max-width: 767px) {
+    .lx-exercises .lx-practice-field {
+        flex-basis: 100%;
+    }
+}

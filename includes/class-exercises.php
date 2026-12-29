@@ -385,7 +385,7 @@ final class Exercises {
     }
 
     /**
-     * Lightweight summary used by the listing and future Learning Paths.
+     * Lightweight summary used by the Practice library and Learning Paths.
      */
     public static function summary( int $post_id ): array {
         $lemma = Authorization::lemma_allowed( $post_id );
@@ -404,15 +404,343 @@ final class Exercises {
                 $taxonomies[ $name ] = self::term_names( $name, $post_id );
             }
         }
+        $thumbnail = self::thumbnail_url( $post_id, $allowed( 'reference_images' ) );
         return array(
             'id'                 => $post_id,
             'title'              => $title,
             'url'                => function_exists( 'get_permalink' ) ? (string) get_permalink( $post_id ) : '',
+            'thumbnail'          => $thumbnail,
             'short_description'  => $description,
             'estimated_duration' => $duration,
             'difficulty'         => $difficulty,
             'taxonomies'         => $taxonomies,
         );
+    }
+
+    /** Featured image URL, with the first allowed reference image as fallback. */
+    private static function thumbnail_url( int $post_id, bool $reference_allowed ): string {
+        if ( function_exists( 'get_the_post_thumbnail_url' ) ) {
+            $thumb = get_the_post_thumbnail_url( $post_id, 'medium' );
+            if ( is_string( $thumb ) && '' !== trim( $thumb ) ) {
+                return trim( $thumb );
+            }
+        }
+        if ( ! $reference_allowed ) {
+            return '';
+        }
+        $images = self::value( 'reference_images', $post_id );
+        if ( ! is_array( $images ) ) {
+            return '';
+        }
+        foreach ( $images as $image ) {
+            if ( is_array( $image ) && isset( $image['url'] ) && is_scalar( $image['url'] ) && '' !== trim( (string) $image['url'] ) ) {
+                return trim( (string) $image['url'] );
+            }
+            if ( is_numeric( $image ) && function_exists( 'wp_get_attachment_url' ) ) {
+                $url = wp_get_attachment_url( (int) $image );
+                if ( is_string( $url ) && '' !== trim( $url ) ) {
+                    return trim( $url );
+                }
+            }
+            if ( is_string( $image ) && '' !== trim( $image ) ) {
+                return trim( $image );
+            }
+        }
+        return '';
+    }
+
+    /**
+     * Mapped taxonomies used by the Practice library filters.
+     */
+    public static function practice_taxonomies(): array {
+        return array(
+            'subject'       => array( 'canonical' => 'subject', 'label' => 'Subject' ),
+            'exercise_type' => array( 'canonical' => 'exercise_type', 'label' => 'Exercise Type' ),
+            'difficulty'    => array( 'canonical' => 'exercise_difficulty', 'label' => 'Difficulty' ),
+            'medium'        => array( 'canonical' => 'exercise_medium', 'label' => 'Medium' ),
+            'skill'         => array( 'canonical' => 'exercise_skill', 'label' => 'Skill' ),
+        );
+    }
+
+    /**
+     * Terms discovered dynamically from the mapped taxonomies. No term values
+     * are hardcoded and no taxonomy is registered by the plugin.
+     */
+    public static function practice_terms(): array {
+        $out = array();
+        if ( ! function_exists( 'get_terms' ) ) {
+            return $out;
+        }
+        foreach ( self::practice_taxonomies() as $key => $definition ) {
+            $taxonomy = self::taxonomy( $definition['canonical'] );
+            if ( function_exists( 'taxonomy_exists' ) && ! taxonomy_exists( $taxonomy ) ) {
+                continue;
+            }
+            try {
+                $terms = get_terms( array( 'taxonomy' => $taxonomy, 'hide_empty' => true, 'orderby' => 'name', 'order' => 'ASC' ) );
+            } catch ( \Throwable $e ) {
+                $terms = array();
+            }
+            if ( function_exists( 'is_wp_error' ) && is_wp_error( $terms ) ) {
+                continue;
+            }
+            if ( ! is_array( $terms ) ) {
+                continue;
+            }
+            foreach ( $terms as $term ) {
+                if ( ! is_object( $term ) || ! isset( $term->term_id, $term->name ) ) {
+                    continue;
+                }
+                $name = trim( (string) $term->name );
+                if ( '' === $name ) {
+                    continue;
+                }
+                $slug = isset( $term->slug ) && is_scalar( $term->slug ) ? trim( (string) $term->slug ) : '';
+                $out[ $key ][] = array( 'id' => (int) $term->term_id, 'name' => $name, 'slug' => $slug );
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Sanitized Practice library filters from the URL or shortcode attributes.
+     */
+    public static function practice_request( array $attributes = array() ): array {
+        $request = array( 'search' => '', 'filters' => array() );
+        foreach ( self::practice_taxonomies() as $key => $definition ) {
+            $value = '';
+            $param = 'lx_practice_' . $key;
+            if ( isset( $_GET[ $param ] ) && is_scalar( $_GET[ $param ] ) ) {
+                $value = sanitize_exercise_scalar( $_GET[ $param ] );
+            } elseif ( isset( $attributes[ $key ] ) && is_scalar( $attributes[ $key ] ) ) {
+                $value = sanitize_exercise_scalar( $attributes[ $key ] );
+            }
+            if ( '' !== $value ) {
+                $request['filters'][ $key ] = $value;
+            }
+        }
+        if ( isset( $_GET['lx_practice_search'] ) && is_scalar( $_GET['lx_practice_search'] ) ) {
+            $request['search'] = sanitize_exercise_scalar( $_GET['lx_practice_search'] );
+        } elseif ( isset( $attributes['search'] ) && is_scalar( $attributes['search'] ) ) {
+            $request['search'] = sanitize_exercise_scalar( $attributes['search'] );
+        }
+        return $request;
+    }
+
+    /**
+     * Accessible published exercises for the Practice library. Search matches
+     * only summary fields that the visitor may read.
+     */
+    public static function practice( array $attributes = array() ): array {
+        $request = self::practice_request( $attributes );
+        $items = self::query( $request['filters'] );
+        if ( '' !== $request['search'] ) {
+            $needle = strtolower( $request['search'] );
+            $items = array_values( array_filter( $items, static function ( $item ) use ( $needle ) {
+                if ( ! is_array( $item ) ) {
+                    return false;
+                }
+                $haystack = strtolower( ( isset( $item['title'] ) ? $item['title'] : '' ) . ' ' . ( isset( $item['short_description'] ) ? $item['short_description'] : '' ) );
+                return false !== strpos( $haystack, $needle );
+            } ) );
+        }
+        return array( 'request' => $request, 'terms' => self::practice_terms(), 'items' => array_values( $items ) );
+    }
+
+    /**
+     * Do not expose personalized exercise pages to shared page caches.
+     */
+    public static function protect_page_cache(): void {
+        if ( ! Authorization::active() && ! function_exists( 'pmpro_has_membership_access' ) ) {
+            return;
+        }
+        if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+            define( 'DONOTCACHEPAGE', true );
+        }
+        if ( function_exists( 'do_action' ) ) {
+            do_action( 'litespeed_control_set_nocache', 'Lexicon exercises' );
+        }
+        if ( function_exists( 'nocache_headers' ) && ! headers_sent() ) {
+            nocache_headers();
+        }
+    }
+
+    private static function rest_field_id( string $key ): string {
+        $key = ltrim( $key, '_' );
+        $map = array(
+            'short_description'              => 'exercise.short_description',
+            'field_exercise_short_description' => 'exercise.short_description',
+            'learning_objective'             => 'exercise.learning_objective',
+            'field_exercise_learning_objective' => 'exercise.learning_objective',
+            'materials'                      => 'exercise.materials',
+            'field_exercise_materials'       => 'exercise.materials',
+            'instructions'                   => 'exercise.instructions',
+            'field_exercise_instructions'    => 'exercise.instructions',
+            'reference_images'               => 'exercise.reference_images',
+            'field_exercise_reference_images' => 'exercise.reference_images',
+            'estimated_duration'             => 'exercise.estimated_duration',
+            'field_exercise_estimated_duration' => 'exercise.estimated_duration',
+            'difficulty'                     => 'exercise.difficulty',
+            'difficulty_term'                => 'exercise.difficulty',
+            'field_exercise_difficulty'      => 'exercise.difficulty',
+            'exercise_type'                  => 'exercise.exercise_type',
+            'field_exercise_type'            => 'exercise.exercise_type',
+            'medium'                         => 'exercise.medium',
+            'exercise_medium'                => 'exercise.medium',
+            'field_exercise_medium'          => 'exercise.medium',
+            'skill'                          => 'exercise.skill',
+            'exercise_skill'                 => 'exercise.skill',
+            'field_exercise_skill'           => 'exercise.skill',
+            'subject'                        => 'exercise.subject',
+            'field_exercise_subject'         => 'exercise.subject',
+            'related_terms'                  => 'exercise.related_terms',
+            'field_exercise_related_terms'   => 'exercise.related_terms',
+        );
+        return isset( $map[ $key ] ) ? $map[ $key ] : '';
+    }
+
+    /**
+     * Remove denied fields from exercise REST responses. A visitor who cannot
+     * view any exercise field receives only the minimal baseline object.
+     */
+    public static function rest_prepare( $response, $post = null, $request = null ) {
+        unset( $request );
+        if ( ! is_object( $post ) || ! isset( $post->post_type ) || ! self::is_post_type( $post->post_type, 'lexicon_exercise' ) ) {
+            return $response;
+        }
+        $id = isset( $post->ID ) ? (int) $post->ID : 0;
+        if ( $id <= 0 ) {
+            return $response;
+        }
+        $data = is_object( $response ) && method_exists( $response, 'get_data' ) ? $response->get_data() : array();
+        if ( ! is_array( $data ) ) {
+            $data = array();
+        }
+        if ( ! self::can_view( $id ) ) {
+            $baseline = array(
+                'id'   => $id,
+                'slug' => isset( $post->post_name ) ? (string) $post->post_name : '',
+                'link' => function_exists( 'get_permalink' ) ? (string) get_permalink( $id ) : '',
+            );
+            if ( isset( $data['title'] ) ) {
+                $baseline['title'] = $data['title'];
+            }
+            return self::rest_response( $baseline, $response );
+        }
+        $lemma = Authorization::lemma_allowed( $id );
+        $filter = static function ( array $group ) use ( $id, $lemma ): array {
+            foreach ( $group as $key => $value ) {
+                $field_id = self::rest_field_id( (string) $key );
+                if ( '' !== $field_id && ! Authorization::allows( $field_id, $id, true, $lemma ) ) {
+                    unset( $group[ $key ] );
+                }
+            }
+            return $group;
+        };
+        foreach ( $data as $key => $value ) {
+            if ( 'acf' === $key && is_array( $value ) ) {
+                $data[ $key ] = $filter( $value );
+                continue;
+            }
+            $field_id = self::rest_field_id( (string) $key );
+            if ( '' !== $field_id && ! Authorization::allows( $field_id, $id, true, $lemma ) ) {
+                unset( $data[ $key ] );
+            }
+        }
+        if ( is_object( $response ) && method_exists( $response, 'set_data' ) ) {
+            $response->set_data( $data );
+            return $response;
+        }
+        return $data;
+    }
+
+    private static function rest_response( array $data, $response ) {
+        if ( class_exists( '\\WP_REST_Response' ) ) {
+            $status = is_object( $response ) && method_exists( $response, 'get_status' ) ? $response->get_status() : 200;
+            $fresh = new \WP_REST_Response( $data, $status );
+            if ( is_object( $response ) && isset( $response->headers ) && is_array( $response->headers ) ) {
+                $fresh->headers = $response->headers;
+            }
+            return $fresh;
+        }
+        if ( is_object( $response ) && method_exists( $response, 'set_data' ) ) {
+            $response->set_data( $data );
+            return $response;
+        }
+        return $data;
+    }
+
+    /**
+     * Render the dedicated Practice library shortcode.
+     */
+    public static function render_practice( array $attributes = array() ): string {
+        self::protect_page_cache();
+        $library = self::practice( $attributes );
+        $request = $library['request'];
+        $terms = $library['terms'];
+        $items = $library['items'];
+        self::enqueue_assets();
+
+        $html = '<section class="lx-scope lx-exercises lx-practice" aria-label="' . esc_attr( 'Practice Library' ) . '">'
+            . '<h1 class="lx-practice-heading">' . esc_html( 'Practice Library' ) . '</h1>'
+            . '<form class="lx-practice-form" method="get">';
+        $html .= '<div class="lx-practice-field"><label for="lx-practice-search">' . esc_html( 'Search' ) . '</label>'
+            . '<input type="search" id="lx-practice-search" name="lx_practice_search" value="' . esc_attr( $request['search'] ) . '" placeholder="' . esc_attr( 'Search exercises' ) . '"></div>';
+        foreach ( self::practice_taxonomies() as $key => $definition ) {
+            if ( empty( $terms[ $key ] ) ) {
+                continue;
+            }
+            $selected = isset( $request['filters'][ $key ] ) ? $request['filters'][ $key ] : '';
+            $id = 'lx-practice-' . $key;
+            $html .= '<div class="lx-practice-field"><label for="' . esc_attr( $id ) . '">' . esc_html( $definition['label'] ) . '</label>'
+                . '<select id="' . esc_attr( $id ) . '" name="lx_practice_' . esc_attr( $key ) . '">'
+                . '<option value="">' . esc_html( 'All ' . $definition['label'] ) . '</option>';
+            foreach ( $terms[ $key ] as $term ) {
+                $value = '' !== $term['slug'] ? $term['slug'] : (string) $term['id'];
+                $is_selected = (string) $selected === (string) $value || (string) $selected === (string) $term['id'];
+                $html .= '<option value="' . esc_attr( $value ) . '"' . ( $is_selected ? ' selected' : '' ) . '>' . esc_html( $term['name'] ) . '</option>';
+            }
+            $html .= '</select></div>';
+        }
+        $html .= '<button type="submit" class="lx-practice-submit">' . esc_html( 'Search' ) . '</button></form>';
+
+        if ( count( $items ) === 0 ) {
+            $html .= '<p class="lx-practice-empty">' . esc_html( 'No matching exercises.' ) . '</p>';
+        } else {
+            $html .= '<div class="lx-grid lx-grid--3 lx-practice-grid">';
+            foreach ( $items as $item ) {
+                if ( ! is_array( $item ) || empty( $item['title'] ) ) {
+                    continue;
+                }
+                $html .= '<article class="lx-practice-card">';
+                if ( ! empty( $item['thumbnail'] ) ) {
+                    $html .= '<img class="lx-practice-thumbnail" src="' . esc_url( $item['thumbnail'] ) . '" alt="" loading="lazy" decoding="async">';
+                }
+                $html .= '<div class="lx-practice-body">';
+                $url = ! empty( $item['url'] ) ? (string) $item['url'] : '';
+                if ( '' !== $url ) {
+                    $html .= '<h2 class="lx-practice-title"><a href="' . esc_url( $url ) . '">' . esc_html( $item['title'] ) . '</a></h2>';
+                } else {
+                    $html .= '<h2 class="lx-practice-title">' . esc_html( $item['title'] ) . '</h2>';
+                }
+                if ( ! empty( $item['short_description'] ) ) {
+                    $html .= '<p class="lx-practice-description">' . esc_html( $item['short_description'] ) . '</p>';
+                }
+                $meta = array();
+                if ( ! empty( $item['difficulty'] ) ) {
+                    $meta[] = esc_html( ucfirst( $item['difficulty'] ) );
+                }
+                if ( ! empty( $item['estimated_duration'] ) ) {
+                    $meta[] = esc_html( $item['estimated_duration'] );
+                }
+                if ( count( $meta ) > 0 ) {
+                    $html .= '<p class="lx-practice-meta">' . implode( ' · ', $meta ) . '</p>';
+                }
+                $html .= '</div></article>';
+            }
+            $html .= '</div>';
+        }
+        return $html . '</section>';
     }
 
     public static function render_list( array $attributes = array() ): string {
@@ -468,6 +796,7 @@ final class Exercises {
         if ( ! self::can_view( $post_id ) ) {
             return '';
         }
+        self::protect_page_cache();
         self::enqueue_assets();
         $lemma = Authorization::lemma_allowed( $post_id );
         $allowed = static function ( string $name ) use ( $post_id, $lemma ): bool {

@@ -68,7 +68,8 @@
   "plural_capability_name": "posts",
   "supports": [
     "title",
-    "page-attributes"
+    "page-attributes",
+    "thumbnail"
   ],
   "taxonomies": [
     "subject",
