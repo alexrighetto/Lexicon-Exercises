@@ -48,6 +48,7 @@ jobs:
           unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/includes/class-plugin.php$'
           unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/includes/class-exercises.php$'
           unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/includes/class-authorization.php$'
+          unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/assets/exercises.css$'
           unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/acf-json/group_lexicon_exercises.json$'
           unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/acf-json/post_type_lexicon_exercise.json$'
           unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/acf-json/taxonomy_exercise_type.json$'
