@@ -50,6 +50,10 @@ jobs:
           unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/includes/class-authorization.php$'
           unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/acf-json/group_lexicon_exercises.json$'
           unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/acf-json/post_type_lexicon_exercise.json$'
+          unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/acf-json/taxonomy_exercise_type.json$'
+          unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/acf-json/taxonomy_exercise_difficulty.json$'
+          unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/acf-json/taxonomy_exercise_medium.json$'
+          unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/acf-json/taxonomy_exercise_skill.json$'
           if unzip -Z1 dist/lexicon-exercises.zip | grep -v '^lexicon-exercises/'; then echo 'ZIP must have one root directory lexicon-exercises/' >&2; exit 1; fi
           if unzip -Z1 dist/lexicon-exercises.zip | grep -E '^lexicon-exercises/(tests|docs|\\.github|\\.git)/|^lexicon-exercises/(composer\\.(json|lock)|\\.env|\\.gitignore)$|\\.md$'; then echo 'development files and documentation must not be in the ZIP' >&2; exit 1; fi
       - uses: actions/upload-artifact@v4
