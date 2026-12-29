@@ -103,14 +103,14 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
 
     // Header and lifecycle hooks.
     $header = file_get_contents( dirname( __DIR__ ) . '/lexicon-exercises.php' );
-    ok( false !== strpos( $header, 'Version: 1.0.0' ), 'Header version is 1.0.0' );
-    same( '1.0.0', LEN_VERSION, 'Version constant matches header' );
+    ok( false !== strpos( $header, 'Version: 1.0.1' ), 'Header version is 1.0.1' );
+    same( '1.0.1', LEN_VERSION, 'Version constant matches header' );
     ok( false !== strpos( $header, 'Requires at least: 6.2' ), 'WordPress minimum is declared' );
     ok( false !== strpos( $header, 'Requires PHP: 7.4' ), 'PHP minimum is declared' );
     ok( false !== strpos( $header, 'Lexicon-Core-Min: 0.5.0' ), 'Core minimum is declared' );
     ok( isset( $GLOBALS['len_actions']['plugins_loaded'] ), 'plugins_loaded hook is registered' );
-    ok( isset( $GLOBALS['len_actions']['init'] ), 'init hook is registered' );
-    ok( isset( $GLOBALS['len_actions']['acf/init'] ), 'ACF init hook is registered' );
+    ok( ! isset( $GLOBALS['len_actions']['init'] ), 'Plugin does not register the CPT on init' );
+    ok( ! isset( $GLOBALS['len_actions']['acf/init'] ), 'Plugin does not register field groups on acf/init' );
     ok( isset( $GLOBALS['len_shortcodes']['lexicon_exercises'] ), 'Exercise listing shortcode is registered' );
     ok( isset( $GLOBALS['len_filters']['the_content'] ), 'Single exercise content filter is registered' );
     ok( isset( $GLOBALS['len_actions']['lexicon_core_field_policies_saved'] ), 'Core policy cache hook is registered' );
@@ -121,7 +121,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( isset( $modules['lexicon-exercises'] ), 'Module is registered with Core' );
     $module = $modules['lexicon-exercises'];
     same( 'Lexicon Exercises', $module['name'], 'Module name' );
-    same( '1.0.0', $module['version'], 'Module version' );
+    same( '1.0.1', $module['version'], 'Module version' );
     same( 'lexicon-exercises/lexicon-exercises.php', $module['plugin_file'], 'Module plugin file' );
     same( 'active', $module['status'], 'Module status' );
     same( 70, $module['order'], 'Module order' );
@@ -163,49 +163,85 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     same( 0, count( \LexiconCore\FieldRequirements::$registered ), 'Old Core receives no requirements' );
     \LexiconCore\Core::$version = '0.6.14';
 
-    // Custom Post Type.
-    LEN_Plugin::register_post_type();
-    ok( isset( $GLOBALS['len_post_types']['lexicon_exercise'] ), 'CPT lexicon_exercise is registered' );
-    $cpt = $GLOBALS['len_post_types']['lexicon_exercise'];
-    same( true, $cpt['public'], 'CPT is public' );
-    same( true, $cpt['publicly_queryable'], 'CPT has single pages' );
-    same( true, $cpt['show_in_rest'], 'CPT is exposed in REST' );
-    same( false, $cpt['has_archive'], 'CPT has no archive' );
-    same( 'exercise', $cpt['rewrite']['slug'], 'CPT rewrite slug' );
-    same( array( 'title', 'page-attributes' ), $cpt['supports'], 'CPT supports title and order only' );
+    // ACF-first: no PHP registration of editorial data structures.
+    $plugin_files = array(
+        dirname( __DIR__ ) . '/lexicon-exercises.php',
+        dirname( __DIR__ ) . '/includes/class-plugin.php',
+        dirname( __DIR__ ) . '/includes/class-exercises.php',
+        dirname( __DIR__ ) . '/includes/class-authorization.php',
+    );
+    $plugin_source = '';
+    foreach ( $plugin_files as $plugin_file ) {
+        $plugin_source .= file_get_contents( $plugin_file );
+    }
+    ok( ! preg_match( '/\bregister_post_type\s*\(/', $plugin_source ), 'Plugin does not register a custom post type in PHP' );
+    ok( ! preg_match( '/\bregister_taxonomy\s*\(/', $plugin_source ), 'Plugin does not register a taxonomy in PHP' );
+    ok( ! preg_match( '/\bacf_add_local_field_group\s*\(/', $plugin_source ), 'Plugin does not register a local ACF field group in PHP' );
+    ok( ! preg_match( '/\bacf_register_(post_type|taxonomy)\s*\(/', $plugin_source ), 'Plugin does not use a second ACF registration layer in PHP' );
 
-    // ACF fallback group and importable JSON.
-    $GLOBALS['len_local_groups'] = array();
-    LEN_Plugin::register_field_group();
-    same( 1, count( $GLOBALS['len_local_groups'] ), 'Fallback ACF group is registered when JSON is not active' );
-    $fallback = $GLOBALS['len_local_groups'][0];
-    same( 'group_lexicon_exercises', $fallback['key'], 'Fallback group key' );
-    same( 'Lexicon Exercises', $fallback['title'], 'Fallback group title' );
-    same( 8, count( $fallback['fields'] ), 'Fallback group has eight fields' );
-    same( array( 'short_description', 'learning_objective', 'materials', 'instructions', 'reference_images', 'estimated_duration', 'difficulty', 'related_terms' ), array_column( $fallback['fields'], 'name' ), 'Fallback field names and order' );
-    same( array( 'textarea', 'textarea', 'textarea', 'wysiwyg', 'gallery', 'text', 'select', 'relationship' ), array_column( $fallback['fields'], 'type' ), 'Fallback field types' );
-    same( 1, $fallback['fields'][7]['multiple'], 'Related terms allows multiple terms' );
-    same( array( 'art_term' ), $fallback['fields'][7]['post_type'], 'Related terms targets art_term' );
-    same( array( 'post_type', '==', 'lexicon_exercise' ), array_values( $fallback['location'][0][0] ), 'Fallback group location' );
+    // Importable ACF JSON for the lexicon_exercise custom post type.
+    $post_type_json_path = dirname( __DIR__ ) . '/acf-json/post_type_lexicon_exercise.json';
+    ok( is_file( $post_type_json_path ), 'Importable ACF post type JSON exists' );
+    $post_type_json = json_decode( file_get_contents( $post_type_json_path ), true );
+    ok( is_array( $post_type_json ), 'Post type JSON is valid JSON' );
+    $post_type = is_array( $post_type_json ) && isset( $post_type_json['key'] ) ? $post_type_json : array();
+    same( 'post_type_lexicon_exercise', $post_type['key'] ?? '', 'Post type JSON has a post_type_ key' );
+    same( 'Exercises', $post_type['title'] ?? '', 'Post type title is Exercises' );
+    same( true, $post_type['active'] ?? null, 'Post type JSON is active' );
+    same( 'lexicon_exercise', $post_type['post_type'] ?? '', 'Post type JSON preserves lexicon_exercise key' );
+    same( 'Exercises', $post_type['labels']['name'] ?? '', 'Post type plural label' );
+    same( 'Exercise', $post_type['labels']['singular_name'] ?? '', 'Post type singular label' );
+    same( 'Exercises', $post_type['labels']['menu_name'] ?? '', 'Post type menu label' );
+    same( 'Add New Exercise', $post_type['labels']['add_new_item'] ?? '', 'Post type add new label' );
+    same( 'Edit Exercise', $post_type['labels']['edit_item'] ?? '', 'Post type edit label' );
+    same( 'New Exercise', $post_type['labels']['new_item'] ?? '', 'Post type new label' );
+    same( 'View Exercise', $post_type['labels']['view_item'] ?? '', 'Post type view label' );
+    same( 'Search Exercises', $post_type['labels']['search_items'] ?? '', 'Post type search label' );
+    same( 'No exercises found', $post_type['labels']['not_found'] ?? '', 'Post type not found label' );
+    same( true, $post_type['public'] ?? null, 'Post type is public' );
+    same( false, $post_type['hierarchical'] ?? null, 'Post type is not hierarchical' );
+    same( false, $post_type['exclude_from_search'] ?? null, 'Post type is included in search' );
+    same( true, $post_type['publicly_queryable'] ?? null, 'Post type has single pages' );
+    same( true, $post_type['show_ui'] ?? null, 'Post type has admin UI' );
+    same( true, $post_type['show_in_menu'] ?? null, 'Post type is in admin menu' );
+    same( true, $post_type['show_in_admin_bar'] ?? null, 'Post type is in admin bar' );
+    same( true, $post_type['show_in_nav_menus'] ?? null, 'Post type is in nav menus' );
+    same( true, $post_type['show_in_rest'] ?? null, 'Post type is exposed in REST' );
+    same( 'wp/v2', $post_type['rest_namespace'] ?? '', 'Post type REST namespace' );
+    same( 'WP_REST_Posts_Controller', $post_type['rest_controller_class'] ?? '', 'Post type REST controller' );
+    same( array( 'type' => 'dashicons', 'value' => 'dashicons-hammer' ), $post_type['menu_icon'] ?? null, 'Post type menu icon' );
+    same( false, $post_type['rename_capabilities'] ?? null, 'Post type keeps standard capabilities' );
+    same( 'post', $post_type['singular_capability_name'] ?? '', 'Post type singular capability base' );
+    same( 'posts', $post_type['plural_capability_name'] ?? '', 'Post type plural capability base' );
+    same( array( 'title', 'page-attributes' ), $post_type['supports'] ?? null, 'Post type supports title and order only' );
+    same( array(), $post_type['taxonomies'] ?? null, 'Post type does not register a taxonomy' );
+    same( false, $post_type['has_archive'] ?? null, 'Post type has no archive' );
+    same( '', $post_type['has_archive_slug'] ?? null, 'Post type archive slug is empty' );
+    same( 'custom_permalink', $post_type['rewrite']['permalink_rewrite'] ?? '', 'Post type uses a custom rewrite slug' );
+    same( 'exercise', $post_type['rewrite']['slug'] ?? '', 'Post type rewrite slug is exercise' );
+    same( false, $post_type['rewrite']['with_front'] ?? null, 'Post type rewrite does not use front' );
+    same( false, $post_type['rewrite']['feeds'] ?? null, 'Post type rewrite feeds are disabled' );
+    same( true, $post_type['rewrite']['pages'] ?? null, 'Post type rewrite pages are enabled' );
+    same( 'post_type_key', $post_type['query_var'] ?? '', 'Post type query var uses the post type key' );
+    same( true, $post_type['can_export'] ?? null, 'Post type can be exported' );
+    same( false, $post_type['delete_with_user'] ?? null, 'Post type does not delete content with users' );
+    ok( ! isset( $post_type_json[0] ) || ! is_array( $post_type_json[0] ), 'Post type JSON is a single importable ACF definition' );
 
+    // Importable ACF field group JSON remains the field definition authority.
     $json_path = dirname( __DIR__ ) . '/acf-json/group_lexicon_exercises.json';
-    ok( is_file( $json_path ), 'Importable ACF JSON exists' );
+    ok( is_file( $json_path ), 'Importable ACF field group JSON exists' );
     $json = json_decode( file_get_contents( $json_path ), true );
     ok( is_array( $json ) && 1 === count( $json ), 'ACF JSON is a one-group export' );
     $group = $json[0];
     same( 'group_lexicon_exercises', $group['key'], 'JSON group key' );
-    same( array( 'short_description', 'learning_objective', 'materials', 'instructions', 'reference_images', 'estimated_duration', 'difficulty', 'related_terms' ), array_column( $group['fields'], 'name' ), 'JSON field names match fallback' );
-    same( array( 'textarea', 'textarea', 'textarea', 'wysiwyg', 'gallery', 'text', 'select', 'relationship' ), array_column( $group['fields'], 'type' ), 'JSON field types match fallback' );
+    same( 'Lexicon Exercises', $group['title'], 'JSON group title' );
+    same( 8, count( $group['fields'] ), 'JSON group has eight fields' );
+    same( array( 'short_description', 'learning_objective', 'materials', 'instructions', 'reference_images', 'estimated_duration', 'difficulty', 'related_terms' ), array_column( $group['fields'], 'name' ), 'JSON field names and order' );
+    same( array( 'textarea', 'textarea', 'textarea', 'wysiwyg', 'gallery', 'text', 'select', 'relationship' ), array_column( $group['fields'], 'type' ), 'JSON field types' );
     same( 1, $group['show_in_rest'], 'JSON REST exposure' );
     same( 'lexicon_exercise', $group['location'][0][0]['value'], 'JSON location post type' );
     same( 1, $group['fields'][7]['multiple'], 'JSON related terms is multiple' );
     same( array( 'art_term' ), $group['fields'][7]['post_type'], 'JSON related terms post type' );
-
-    $GLOBALS['len_options']['field_group_lexicon_exercises'] = 'group_lexicon_exercises';
-    $GLOBALS['len_local_groups'] = array();
-    ok( false !== strpos( $header, "add_action( 'acf/init'" ), 'ACF init registration remains conditional on the active import' );
-    LEN_Plugin::register_field_group();
-    same( 1, count( $GLOBALS['len_local_groups'] ), 'Fallback is still safe without an imported group' );
 
     // Exercise fixtures. Two terms share one exercise post.
     $GLOBALS['len_posts'] = array(
