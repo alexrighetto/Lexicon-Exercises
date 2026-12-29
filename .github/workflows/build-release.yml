@@ -1,0 +1,74 @@
+name: Build Lexicon Exercises
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          coverage: none
+      - name: Lint plugin PHP
+        run: |
+          php -l lexicon-exercises.php
+          find includes tests -type f -name '*.php' -print0 | xargs -0 -r -n 1 php -l
+      - name: Run tests
+        run: |
+          for test in tests/*.test.php; do
+            php "$test"
+          done
+      - name: Validate version and ACF JSON
+        id: version
+        run: |
+          version=$(sed -n 's/^ \* Version: //p' lexicon-exercises.php)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then test "$GITHUB_REF_NAME" = "v$version"; fi
+          grep -q "'$version'" lexicon-exercises.php
+          grep -q 'Lexicon-Core-Min: 0.5.0' lexicon-exercises.php
+          php -r 'foreach (glob("acf-json/*.json") as $file) { json_decode(file_get_contents($file), true, 512, JSON_THROW_ON_ERROR); echo "Valid JSON: $file\n"; }'
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+      - name: Create installable ZIP
+        run: |
+          mkdir -p dist/lexicon-exercises
+          rsync -a --exclude='.git/' --exclude='.github/' --exclude='tests/' --exclude='dist/' --exclude='docs/' --exclude='*.md' --exclude='.gitignore' --exclude='.env' ./ dist/lexicon-exercises/
+          (cd dist && zip -qr lexicon-exercises.zip lexicon-exercises)
+          unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/lexicon-exercises.php$'
+          unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/includes/class-plugin.php$'
+          unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/includes/class-exercises.php$'
+          unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/includes/class-authorization.php$'
+          unzip -Z1 dist/lexicon-exercises.zip | grep '^lexicon-exercises/acf-json/group_lexicon_exercises.json$'
+          if unzip -Z1 dist/lexicon-exercises.zip | grep -v '^lexicon-exercises/'; then echo 'ZIP must have one root directory lexicon-exercises/' >&2; exit 1; fi
+          if unzip -Z1 dist/lexicon-exercises.zip | grep -E '^lexicon-exercises/(tests|docs|\.github|\.git)/|^lexicon-exercises/(composer\.(json|lock)|\.env|\.gitignore)$|\.md$'; then echo 'development files and documentation must not be in the ZIP' >&2; exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lexicon-exercises
+          path: dist/lexicon-exercises.zip
+          if-no-files-found: error
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: lexicon-exercises
+      - name: Publish release ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          gh release create "$RELEASE_TAG" lexicon-exercises.zip --repo "$GITHUB_REPOSITORY" --verify-tag --title "Lexicon Exercises $RELEASE_TAG" --generate-notes
