@@ -16,14 +16,13 @@ jobs:
           set -euo pipefail
           git config user.name "Lexicon Release Bot"
           git config user.email "actions@users.noreply.github.com"
-          html=$(curl -fsSL "https://tmpfiles.org/wFAmpDX1mMum/p2-exercises.patch.xz")
+          html=$(curl -fsSL "https://tmpfiles.org/wHAwpNXx8xVx/p2-exercises2.patch.xz")
           url=$(printf '%s' "$html" | grep -oE 'https://tmpfiles.org/dl/[^\"]+' | head -1)
           curl -fsSL "$url" -o /tmp/release.patch.xz
-          echo "526711dd0cd1c2f5bbba3c3851566b7bcdf238bfd4bde64b7b5d8639ca1c7116  /tmp/release.patch.xz" | sha256sum -c -
+          echo "e2e9b3bf0adcd722f4e6f73c2b4c91fafadf1714860a2c4abcb0937f706ac047  /tmp/release.patch.xz" | sha256sum -c -
           xz -dc /tmp/release.patch.xz > /tmp/release.patch
           git apply --3way --index /tmp/release.patch
           rm -rf .sync
-          git rm -q .github/workflows/sync-release.yml
           git add -A
           git diff --cached --quiet && exit 0
           git commit -m "feat(exercises): Practice library and Learning Paths integration 1.2.0"
