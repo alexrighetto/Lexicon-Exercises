@@ -79,7 +79,7 @@ final class LEN_Plugin {
         \LexiconCore\ModuleRegistry::register( array(
             'id'          => 'lexicon-exercises',
             'name'        => 'Lexicon Exercises',
-            'version'     => defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.2.0',
+            'version'     => defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.3.0',
             'description' => 'Practical art exercises linked to Lexicon art terms.',
             'core_min'    => self::CORE_MIN,
             'plugin_file' => 'lexicon-exercises/lexicon-exercises.php',
@@ -144,10 +144,62 @@ final class LEN_Plugin {
             self::REQUIREMENT_PREFIX . 'instructions' => array_merge( $base, array(
                 'id'            => self::REQUIREMENT_PREFIX . 'instructions',
                 'label'         => 'Instructions',
-                'description'   => 'Formatted step-by-step exercise instructions.',
+                'description'   => 'Legacy formatted exercise instructions. Kept for backward-compatible fallback rendering when exercise steps are empty.',
                 'acf_types'     => array( 'wysiwyg' ),
                 'return_format' => 'html',
                 'validation'    => array( 'html' ),
+            ) ),
+            self::REQUIREMENT_PREFIX . 'exercise_steps' => array_merge( $base, array(
+                'id'            => self::REQUIREMENT_PREFIX . 'exercise_steps',
+                'label'         => 'Exercise steps',
+                'description'   => 'Ordered guided exercise steps. Step numbers are generated automatically from row order.',
+                'acf_types'     => array( 'repeater' ),
+                'return_format' => 'array',
+                'validation'    => array( 'array', 'subfields' ),
+                'subfields'     => array(
+                    'step_title'        => array(
+                        'label'         => 'Step title',
+                        'acf_types'     => array( 'text' ),
+                        'required'      => false,
+                        'return_format' => 'string',
+                        'validation'    => array( 'string' ),
+                    ),
+                    'step_instructions' => array(
+                        'label'         => 'Step instructions',
+                        'acf_types'     => array( 'wysiwyg' ),
+                        'required'      => false,
+                        'return_format' => 'html',
+                        'validation'    => array( 'html' ),
+                    ),
+                    'step_image'        => array(
+                        'label'         => 'Step image',
+                        'acf_types'     => array( 'image' ),
+                        'required'      => false,
+                        'return_format' => 'array',
+                        'validation'    => array( 'array' ),
+                    ),
+                    'step_video'        => array(
+                        'label'         => 'Step video',
+                        'acf_types'     => array( 'oembed' ),
+                        'required'      => false,
+                        'return_format' => 'string',
+                        'validation'    => array( 'string' ),
+                    ),
+                    'step_duration'     => array(
+                        'label'         => 'Step duration',
+                        'acf_types'     => array( 'number' ),
+                        'required'      => false,
+                        'return_format' => 'number',
+                        'validation'    => array( 'number' ),
+                    ),
+                    'step_checkpoint'   => array(
+                        'label'         => 'Step checkpoint',
+                        'acf_types'     => array( 'textarea' ),
+                        'required'      => false,
+                        'return_format' => 'string',
+                        'validation'    => array( 'string' ),
+                    ),
+                ),
             ) ),
             self::REQUIREMENT_PREFIX . 'reference_images' => array_merge( $base, array(
                 'id'            => self::REQUIREMENT_PREFIX . 'reference_images',
@@ -246,6 +298,7 @@ final class LEN_Plugin {
                 add_filter( 'rest_send_nocache_headers', '__return_true' );
             }
         }
+        \LexiconExercises\Exercises::register_rest_routes();
     }
 
     /** Send no-cache headers for singular exercise pages when access can vary by visitor. */
@@ -270,13 +323,27 @@ final class LEN_Plugin {
     }
 
     public static function enqueue_assets(): void {
+        $deps = array();
+        if ( class_exists( '\\LexiconAtlas\\Workspace' ) && method_exists( '\\LexiconAtlas\\Workspace', 'enqueue' ) ) {
+            try {
+                \LexiconAtlas\Workspace::enqueue();
+                $deps[] = 'lexicon-workspace';
+            } catch ( \Throwable $e ) {
+                $deps = array();
+            }
+        }
         if ( defined( 'LEN_FILE' ) && function_exists( 'plugin_dir_url' ) && function_exists( 'wp_enqueue_style' ) ) {
-            $version = defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.2.0';
+            $version = defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.3.0';
             wp_enqueue_style( 'lexicon-exercises', plugin_dir_url( LEN_FILE ) . 'assets/exercises.css', array(), $version );
+            if ( function_exists( 'wp_enqueue_script' ) ) {
+                wp_enqueue_script( 'lexicon-exercises-practice', plugin_dir_url( LEN_FILE ) . 'assets/practice.js', $deps, $version, true );
+            }
         }
-        if ( ! function_exists( 'is_singular' ) || ! is_singular( self::post_type() ) ) {
-            return;
+        if ( function_exists( 'is_singular' ) && is_singular( self::post_type() ) ) {
+            \LexiconExercises\Exercises::enqueue_assets();
         }
-        \LexiconExercises\Exercises::enqueue_assets();
+        if ( function_exists( 'is_page' ) && is_page( 'practice' ) ) {
+            \LexiconExercises\Exercises::enqueue_assets();
+        }
     }
 }

@@ -47,6 +47,94 @@
         "return_format": "html"
       },
       {
+        "key": "field_exercise_steps",
+        "label": "Exercise steps",
+        "name": "exercise_steps",
+        "type": "repeater",
+        "instructions": "Ordered guided exercise steps. Step numbers are generated automatically from row order. Legacy instructions stay stored and render as a fallback when this repeater is empty.",
+        "required": 0,
+        "layout": "block",
+        "button_label": "Add step",
+        "min": "",
+        "max": "",
+        "sub_fields": [
+          {
+            "key": "field_exercise_step_title",
+            "label": "Step title",
+            "name": "step_title",
+            "type": "text",
+            "instructions": "Short step title.",
+            "required": 0,
+            "placeholder": ""
+          },
+          {
+            "key": "field_exercise_step_instructions",
+            "label": "Step instructions",
+            "name": "step_instructions",
+            "type": "wysiwyg",
+            "instructions": "Instructions for this step.",
+            "required": 0,
+            "tabs": "all",
+            "toolbar": "full",
+            "media_upload": 0,
+            "delay": 0,
+            "return_format": "html"
+          },
+          {
+            "key": "field_exercise_step_image",
+            "label": "Step image",
+            "name": "step_image",
+            "type": "image",
+            "instructions": "Optional step image.",
+            "required": 0,
+            "return_format": "array",
+            "preview_size": "medium",
+            "library": "all",
+            "min_width": "",
+            "min_height": "",
+            "min_size": "",
+            "max_width": "",
+            "max_height": "",
+            "max_size": "",
+            "mime_types": ""
+          },
+          {
+            "key": "field_exercise_step_video",
+            "label": "Step video",
+            "name": "step_video",
+            "type": "oembed",
+            "instructions": "Optional video URL or oEmbed provider link.",
+            "required": 0,
+            "width": "",
+            "height": ""
+          },
+          {
+            "key": "field_exercise_step_duration",
+            "label": "Step duration",
+            "name": "step_duration",
+            "type": "number",
+            "instructions": "Optional duration in minutes.",
+            "required": 0,
+            "default_value": "",
+            "min": "",
+            "max": "",
+            "step": "",
+            "prepend": "",
+            "append": ""
+          },
+          {
+            "key": "field_exercise_step_checkpoint",
+            "label": "Step checkpoint",
+            "name": "step_checkpoint",
+            "type": "textarea",
+            "instructions": "Optional self-check question shown before moving on.",
+            "required": 0,
+            "rows": 3,
+            "new_lines": ""
+          }
+        ]
+      },
+      {
         "key": "field_exercise_reference_images",
         "label": "Reference images",
         "name": "reference_images",

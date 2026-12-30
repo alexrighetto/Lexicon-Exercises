@@ -17,6 +17,7 @@ final class Exercises {
         'learning_objective' => 'exercise.learning_objective',
         'materials'          => 'exercise.materials',
         'instructions'       => 'exercise.instructions',
+        'exercise_steps'     => 'exercise.exercise_steps',
         'reference_images'   => 'exercise.reference_images',
         'estimated_duration' => 'exercise.estimated_duration',
         'difficulty'         => 'exercise.difficulty',
@@ -220,7 +221,7 @@ final class Exercises {
         if ( ! $lemma ) {
             return false;
         }
-        foreach ( array( 'short_description', 'learning_objective', 'materials', 'instructions', 'difficulty', 'estimated_duration', 'reference_images', 'exercise_type', 'medium', 'skill', 'subject' ) as $name ) {
+        foreach ( array( 'short_description', 'learning_objective', 'materials', 'instructions', 'exercise_steps', 'difficulty', 'estimated_duration', 'reference_images', 'exercise_type', 'medium', 'skill', 'subject' ) as $name ) {
             if ( isset( self::FIELDS[ $name ] ) && Authorization::allows( self::FIELDS[ $name ], $post_id, true, $lemma ) ) {
                 return true;
             }
@@ -449,6 +450,339 @@ final class Exercises {
         return '';
     }
 
+    private static function safe_url( $url ): string {
+        if ( ! is_string( $url ) ) {
+            return '';
+        }
+        $url = trim( $url );
+        if ( '' === $url ) {
+            return '';
+        }
+        if ( function_exists( 'esc_url_raw' ) ) {
+            $url = (string) esc_url_raw( $url, array( 'http', 'https' ) );
+        }
+        return preg_match( '#^https?://#i', $url ) ? $url : '';
+    }
+
+    private static function image_from_value( $value ): array {
+        $url = '';
+        $alt = '';
+        if ( is_array( $value ) ) {
+            if ( isset( $value['sizes']['large']['url'] ) && is_string( $value['sizes']['large']['url'] ) ) {
+                $url = $value['sizes']['large']['url'];
+            } elseif ( isset( $value['url'] ) && is_string( $value['url'] ) ) {
+                $url = $value['url'];
+            }
+            if ( isset( $value['alt'] ) && is_scalar( $value['alt'] ) ) {
+                $alt = trim( wp_strip_all_tags( (string) $value['alt'] ) );
+            }
+        } elseif ( is_numeric( $value ) && (int) $value > 0 ) {
+            $id = (int) $value;
+            if ( function_exists( 'wp_get_attachment_image_url' ) ) {
+                $url = (string) wp_get_attachment_image_url( $id, 'large' );
+            }
+            if ( '' === $url && function_exists( 'wp_get_attachment_url' ) ) {
+                $url = (string) wp_get_attachment_url( $id );
+            }
+            if ( '' !== $url && function_exists( 'get_post_meta' ) ) {
+                $alt = trim( wp_strip_all_tags( (string) get_post_meta( $id, '_wp_attachment_image_alt', true ) ) );
+            }
+        } elseif ( is_string( $value ) ) {
+            $url = $value;
+        }
+        return array( 'url' => self::safe_url( $url ), 'alt' => $alt );
+    }
+
+    private static function video_from_value( $value ): string {
+        if ( is_array( $value ) ) {
+            $value = isset( $value['url'] ) ? $value['url'] : '';
+        }
+        if ( ! is_string( $value ) ) {
+            return '';
+        }
+        $value = trim( $value );
+        if ( '' === $value ) {
+            return '';
+        }
+        if ( false !== stripos( $value, '<iframe' ) && preg_match( '/src=["\']([^"\']+)["\']/i', $value, $match ) ) {
+            $value = html_entity_decode( $match[1], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+        }
+        return self::safe_url( $value );
+    }
+
+    private static function step_field_allowed( string $name, int $post_id, bool $lemma ): bool {
+        return Authorization::allows( 'exercise.exercise_steps/' . $name, $post_id, true, $lemma );
+    }
+
+    /**
+     * Ordered guided exercise steps. Step numbers are generated from row
+     * order. Stored legacy instructions render as one fallback step until the
+     * editor replaces them with the exercise_steps repeater.
+     */
+    public static function steps( int $post_id ): array {
+        if ( $post_id <= 0 ) {
+            return array();
+        }
+        $lemma = Authorization::lemma_allowed( $post_id );
+        if ( ! Authorization::allows( 'exercise.exercise_steps', $post_id, true, $lemma ) ) {
+            return array();
+        }
+        $rows = self::value( 'exercise_steps', $post_id );
+        $steps = array();
+        foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+            if ( ! is_array( $row ) ) {
+                continue;
+            }
+            $title = self::step_field_allowed( 'step_title', $post_id, $lemma ) && isset( $row['step_title'] ) && is_scalar( $row['step_title'] )
+                ? trim( wp_strip_all_tags( (string) $row['step_title'] ) ) : '';
+            $instructions = '';
+            if ( self::step_field_allowed( 'step_instructions', $post_id, $lemma ) && isset( $row['step_instructions'] ) && is_string( $row['step_instructions'] ) ) {
+                $instructions = function_exists( 'wp_kses_post' ) ? wp_kses_post( $row['step_instructions'] ) : $row['step_instructions'];
+                if ( '' === trim( wp_strip_all_tags( $instructions ) ) ) {
+                    $instructions = '';
+                }
+            }
+            $image = self::step_field_allowed( 'step_image', $post_id, $lemma )
+                ? self::image_from_value( isset( $row['step_image'] ) ? $row['step_image'] : null ) : array( 'url' => '', 'alt' => '' );
+            $video = self::step_field_allowed( 'step_video', $post_id, $lemma )
+                ? self::video_from_value( isset( $row['step_video'] ) ? $row['step_video'] : null ) : '';
+            $duration = '';
+            if ( self::step_field_allowed( 'step_duration', $post_id, $lemma ) && isset( $row['step_duration'] ) && is_scalar( $row['step_duration'] ) ) {
+                $duration = trim( (string) $row['step_duration'] );
+            }
+            $checkpoint = self::step_field_allowed( 'step_checkpoint', $post_id, $lemma ) && isset( $row['step_checkpoint'] ) && is_scalar( $row['step_checkpoint'] )
+                ? trim( wp_strip_all_tags( (string) $row['step_checkpoint'] ) ) : '';
+            if ( '' === $title && '' === $instructions && '' === $image['url'] && '' === $video && '' === $checkpoint ) {
+                continue;
+            }
+            $steps[] = array(
+                'title'        => $title,
+                'instructions' => $instructions,
+                'image'        => $image['url'],
+                'image_alt'    => $image['alt'],
+                'video'        => $video,
+                'duration'     => $duration,
+                'checkpoint'   => $checkpoint,
+            );
+        }
+        if ( count( $steps ) === 0 ) {
+            $instructions = '';
+            if ( Authorization::allows( 'exercise.instructions', $post_id, true, $lemma ) ) {
+                $legacy = self::value( 'instructions', $post_id );
+                if ( is_string( $legacy ) && '' !== trim( wp_strip_all_tags( $legacy ) ) ) {
+                    $instructions = function_exists( 'wp_kses_post' ) ? wp_kses_post( $legacy ) : $legacy;
+                }
+            }
+            $image = array( 'url' => '', 'alt' => '' );
+            if ( Authorization::allows( 'exercise.reference_images', $post_id, true, $lemma ) ) {
+                $images = self::value( 'reference_images', $post_id );
+                if ( is_array( $images ) ) {
+                    foreach ( $images as $candidate ) {
+                        $resolved = self::image_from_value( $candidate );
+                        if ( '' !== $resolved['url'] ) {
+                            $image = $resolved;
+                            break;
+                        }
+                    }
+                }
+            }
+            if ( '' !== $instructions || '' !== $image['url'] ) {
+                $steps[] = array(
+                    'title'        => '',
+                    'instructions' => $instructions,
+                    'image'        => $image['url'],
+                    'image_alt'    => $image['alt'],
+                    'video'        => '',
+                    'duration'     => '',
+                    'checkpoint'   => '',
+                );
+            }
+        }
+        foreach ( $steps as $index => &$step ) {
+            $step['number'] = $index + 1;
+        }
+        unset( $step );
+        return array_values( $steps );
+    }
+
+    /**
+     * Authorized data for the guided Practice workspace. Denied fields are
+     * omitted server-side and are never delivered to the browser.
+     */
+    public static function workspace_data( int $post_id ): array {
+        if ( $post_id <= 0 || ! self::can_view( $post_id ) ) {
+            return array();
+        }
+        $lemma = Authorization::lemma_allowed( $post_id );
+        $allowed = static function ( string $name ) use ( $post_id, $lemma ): bool {
+            return isset( self::FIELDS[ $name ] ) && Authorization::allows( self::FIELDS[ $name ], $post_id, true, $lemma );
+        };
+        $plain = static function ( $value ): string {
+            return is_scalar( $value ) ? trim( wp_strip_all_tags( (string) $value ) ) : '';
+        };
+        $data = array(
+            'id'                 => $post_id,
+            'title'              => function_exists( 'get_the_title' ) ? trim( wp_strip_all_tags( (string) get_the_title( $post_id ) ) ) : '',
+            'url'                => function_exists( 'get_permalink' ) ? (string) get_permalink( $post_id ) : '',
+            'short_description'  => $allowed( 'short_description' ) ? $plain( self::value( 'short_description', $post_id ) ) : '',
+            'learning_objective' => $allowed( 'learning_objective' ) ? $plain( self::value( 'learning_objective', $post_id ) ) : '',
+            'materials'          => $allowed( 'materials' ) ? $plain( self::value( 'materials', $post_id ) ) : '',
+            'estimated_duration' => $allowed( 'estimated_duration' ) ? $plain( self::value( 'estimated_duration', $post_id ) ) : '',
+            'difficulty'         => self::display_difficulty( $post_id, $allowed( 'difficulty' ) ),
+            'steps'              => self::steps( $post_id ),
+        );
+        if ( function_exists( 'apply_filters' ) ) {
+            $data = apply_filters( 'lexicon_exercises_workspace_data', $data, $post_id );
+        }
+        return is_array( $data ) ? $data : array();
+    }
+
+    private static function rest_base_url(): string {
+        if ( function_exists( 'rest_url' ) ) {
+            return (string) rest_url( 'lexicon/v1/exercise/' );
+        }
+        return '/wp-json/lexicon/v1/exercise/';
+    }
+
+    public static function register_rest_routes(): void {
+        if ( ! function_exists( 'register_rest_route' ) ) {
+            return;
+        }
+        register_rest_route( 'lexicon/v1', '/exercise/(?P<id>\d+)/workspace', array(
+            array(
+                'methods'             => 'GET',
+                'callback'            => array( self::class, 'rest_workspace' ),
+                'permission_callback' => '__return_true',
+            ),
+        ) );
+    }
+
+    /** REST callback for one guided exercise workspace; authorization is server-side. */
+    public static function rest_workspace( $request ) {
+        $id = is_object( $request ) && method_exists( $request, 'get_param' )
+            ? (int) $request->get_param( 'id' )
+            : ( isset( $request['id'] ) ? (int) $request['id'] : 0 );
+        if ( function_exists( 'nocache_headers' ) && ! headers_sent() ) {
+            nocache_headers();
+        }
+        if ( $id <= 0 ) {
+            if ( class_exists( '\\WP_Error' ) ) {
+                return new \WP_Error( 'lx_exercise_invalid', 'Exercise not found.', array( 'status' => 404 ) );
+            }
+            return array();
+        }
+        $data = self::workspace_data( $id );
+        if ( ! $data ) {
+            if ( class_exists( '\\WP_Error' ) ) {
+                return new \WP_Error( 'lx_exercise_forbidden', 'This exercise is not available.', array( 'status' => 403 ) );
+            }
+            return array();
+        }
+        if ( class_exists( '\\WP_REST_Response' ) ) {
+            $response = new \WP_REST_Response( $data, 200 );
+            if ( method_exists( $response, 'header' ) ) {
+                $response->header( 'Cache-Control', 'private, no-store, no-cache, must-revalidate' );
+            }
+            return $response;
+        }
+        return $data;
+    }
+
+    private static function step_kind( array $step ): string {
+        $has_video = ! empty( $step['video'] );
+        $has_image = ! empty( $step['image'] );
+        $has_text = ! empty( $step['instructions'] );
+        if ( $has_video && $has_image ) { return 'Video + image'; }
+        if ( $has_video ) { return 'Video demonstration'; }
+        if ( $has_image && $has_text ) { return 'Image + instructions'; }
+        if ( $has_image ) { return 'Reference image'; }
+        if ( $has_text ) { return 'Instructions'; }
+        if ( ! empty( $step['checkpoint'] ) ) { return 'Checkpoint'; }
+        return 'Step';
+    }
+
+    private static function video_is_direct( string $url ): bool {
+        $path = function_exists( 'wp_parse_url' ) ? (string) wp_parse_url( $url, PHP_URL_PATH ) : (string) parse_url( $url, PHP_URL_PATH );
+        return (bool) preg_match( '/\.(mp4|m4v|webm|ogv|ogg)$/i', $path );
+    }
+
+    /** Server-rendered guided workspace for single exercise pages and no-JS fallback. */
+    public static function render_workspace( int $post_id ): string {
+        $data = self::workspace_data( $post_id );
+        if ( ! $data ) {
+            return '';
+        }
+        self::enqueue_assets();
+        $steps = isset( $data['steps'] ) && is_array( $data['steps'] ) ? $data['steps'] : array();
+        $first = isset( $steps[0] ) ? $steps[0] : array();
+        $total = count( $steps );
+        $number = $total > 0 ? 1 : 0;
+        $title = isset( $first['title'] ) && '' !== $first['title'] ? $first['title'] : ( $total > 0 ? 'Step 1' : 'No steps available' );
+        $json = function_exists( 'wp_json_encode' ) ? wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) : json_encode( $data );
+        $learn_url = class_exists( '\\LexiconAtlas\\Workspace' ) && method_exists( '\\LexiconAtlas\\Workspace', 'page_url' ) ? \LexiconAtlas\Workspace::page_url( 'learn' ) : '';
+        $html = '<div class="lx-practice-embedded" data-lx-practice-app data-seeded="1" data-endpoint="' . esc_url( self::rest_base_url() ) . '" data-learn-url="' . esc_url( $learn_url ) . '">';
+        $html .= '<script type="application/json" class="lx-practice-seed">' . $json . '</script>';
+        $html .= '<div class="lx-practice-workspace" data-lx-practice-workspace>';
+        $html .= '<div class="lx-practice-shell" data-lx-resizable="practice">';
+        $html .= '<aside class="lx-practice-left lx-panel" aria-label="Exercise steps">';
+        $html .= '<a class="lx-practice-back" href="' . esc_url( $data['url'] ) . '">Exercise overview</a>';
+        $html .= '<h1 class="lx-practice-title">' . esc_html( $data['title'] ) . '</h1>';
+        $meta = array();
+        if ( ! empty( $data['estimated_duration'] ) ) { $meta[] = esc_html( $data['estimated_duration'] ); }
+        if ( $total > 0 ) { $meta[] = esc_html( $total . ' ' . ( 1 === $total ? 'step' : 'steps' ) ); }
+        if ( $meta ) { $html .= '<p class="lx-practice-meta">' . implode( ' · ', $meta ) . '</p>'; }
+        $html .= '<ol class="lx-practice-steps">';
+        foreach ( $steps as $index => $step ) {
+            $label = '' !== $step['title'] ? $step['title'] : 'Step ' . ( $index + 1 );
+            $html .= '<li><button type="button" class="lx-practice-step' . ( 0 === $index ? ' is-active' : '' ) . '" data-step-index="' . (int) $index . '"' . ( 0 === $index ? ' aria-current="step"' : '' ) . '>'
+                . '<span class="lx-step-number">' . esc_html( sprintf( '%02d', $index + 1 ) ) . '</span>'
+                . '<span class="lx-step-copy"><span class="lx-step-title">' . esc_html( $label ) . '</span><span class="lx-step-kind">' . esc_html( self::step_kind( $step ) ) . '</span></span></button></li>';
+        }
+        $html .= '</ol><div class="lx-panel-foot"><span class="lx-step-count">' . esc_html( $total > 0 ? 'Step 01 / ' . sprintf( '%02d', $total ) : 'No steps' ) . '</span></div></aside>';
+        $html .= '<div class="lx-splitter" role="separator" aria-orientation="vertical" aria-label="Resize step sequence" tabindex="0" data-resize="left"></div>';
+        $html .= '<main class="lx-practice-center lx-panel">';
+        $html .= '<div class="lx-step-topline"><span>' . esc_html( $total > 0 ? 'Step ' . sprintf( '%02d', $number ) . ' / ' . sprintf( '%02d', $total ) : 'Guided exercise' ) . '</span></div>';
+        $html .= '<h2 class="lx-step-heading">' . esc_html( $title ) . '</h2>';
+        $html .= '<div class="lx-step-media">';
+        if ( ! empty( $first['video'] ) ) {
+            if ( self::video_is_direct( $first['video'] ) ) {
+                $html .= '<video class="lx-step-video" controls preload="metadata" src="' . esc_url( $first['video'] ) . '"></video>';
+            } else {
+                $html .= '<a class="lx-step-video-link" href="' . esc_url( $first['video'] ) . '" target="_blank" rel="noopener">Watch video demonstration ↗</a>';
+            }
+        }
+        if ( ! empty( $first['image'] ) ) {
+            $html .= '<figure class="lx-step-figure"><img class="lx-step-image" src="' . esc_url( $first['image'] ) . '" alt="' . esc_attr( isset( $first['image_alt'] ) ? $first['image_alt'] : '' ) . '" loading="eager"></figure>';
+        }
+        if ( empty( $first['video'] ) && empty( $first['image'] ) ) {
+            $body = ! empty( $first['instructions'] ) ? $first['instructions'] : '<p>Follow the instructions for this step.</p>';
+            $html .= '<div class="lx-step-text">' . $body . '</div>';
+        }
+        $html .= '</div>';
+        if ( ! empty( $first['image'] ) || ! empty( $first['video'] ) ) {
+            $html .= '<div class="lx-step-caption"><span>' . esc_html( self::step_kind( $first ) ) . '</span> · ' . esc_html( $data['title'] ) . '</div>';
+        }
+        $html .= '</main>';
+        $html .= '<div class="lx-splitter" role="separator" aria-orientation="vertical" aria-label="Resize instructions" tabindex="0" data-resize="right"></div>';
+        $html .= '<aside class="lx-practice-right lx-panel" aria-label="Step instructions and checkpoint">';
+        if ( ! empty( $first['instructions'] ) ) {
+            $html .= '<section class="lx-practice-section"><h2>Instructions</h2><div class="lx-step-instructions">' . $first['instructions'] . '</div></section>';
+        }
+        if ( ! empty( $data['materials'] ) ) {
+            $html .= '<section class="lx-practice-section"><h2>Materials</h2><p class="lx-practice-materials">' . nl2br( esc_html( $data['materials'] ) ) . '</p></section>';
+        }
+        if ( ! empty( $first['checkpoint'] ) ) {
+            $html .= '<section class="lx-checkpoint"><h2>Before moving on</h2><p>' . nl2br( esc_html( $first['checkpoint'] ) ) . '</p></section>';
+        }
+        $html .= '</aside></div>';
+        $html .= '<footer class="lx-navbar lx-practice-nav">';
+        $html .= '<button type="button" class="lx-practice-prev" disabled><span aria-hidden="true">‹</span> Previous</button>';
+        $html .= '<div class="lx-practice-nav-title"><span class="lx-practice-nav-count">' . esc_html( $total > 0 ? sprintf( '%02d', $number ) . ' / ' . sprintf( '%02d', $total ) : '' ) . '</span> · <span class="lx-practice-nav-current">' . esc_html( $title ) . '</span></div>';
+        $html .= '<button type="button" class="lx-practice-next"' . ( $number >= $total ? ' disabled' : '' ) . '>Next <span aria-hidden="true">›</span></button>';
+        $html .= '</footer></div></div>';
+        return $html;
+    }
+
     /**
      * Mapped taxonomies used by the Practice library filters.
      */
@@ -578,6 +912,14 @@ final class Exercises {
             'field_exercise_instructions'    => 'exercise.instructions',
             'reference_images'               => 'exercise.reference_images',
             'field_exercise_reference_images' => 'exercise.reference_images',
+            'exercise_steps'                 => 'exercise.exercise_steps',
+            'field_exercise_steps'           => 'exercise.exercise_steps',
+            'step_title'                     => 'exercise.exercise_steps/step_title',
+            'step_instructions'              => 'exercise.exercise_steps/step_instructions',
+            'step_image'                     => 'exercise.exercise_steps/step_image',
+            'step_video'                     => 'exercise.exercise_steps/step_video',
+            'step_duration'                  => 'exercise.exercise_steps/step_duration',
+            'step_checkpoint'                => 'exercise.exercise_steps/step_checkpoint',
             'estimated_duration'             => 'exercise.estimated_duration',
             'field_exercise_estimated_duration' => 'exercise.estimated_duration',
             'difficulty'                     => 'exercise.difficulty',
@@ -680,8 +1022,14 @@ final class Exercises {
         $terms = $library['terms'];
         $items = $library['items'];
         self::enqueue_assets();
+        $page_url = function_exists( 'get_permalink' ) && function_exists( 'get_queried_object_id' ) && get_queried_object_id()
+            ? (string) get_permalink( get_queried_object_id() ) : '';
+        $header = class_exists( '\\LexiconAtlas\\Workspace' ) && method_exists( '\\LexiconAtlas\\Workspace', 'header' )
+            ? \LexiconAtlas\Workspace::header( 'practice' ) : '';
+        $learn_url = class_exists( '\\LexiconAtlas\\Workspace' ) && method_exists( '\\LexiconAtlas\\Workspace', 'page_url' ) ? \LexiconAtlas\Workspace::page_url( 'learn' ) : '';
 
-        $html = '<section class="lx-scope lx-exercises lx-practice" aria-label="' . esc_attr( 'Practice Library' ) . '">'
+        $html = $header . '<section class="lx-scope lx-exercises lx-practice lx-practice-app" aria-label="' . esc_attr( 'Practice Library' ) . '" data-lx-practice-app data-endpoint="' . esc_url( self::rest_base_url() ) . '" data-page-url="' . esc_url( $page_url ) . '" data-learn-url="' . esc_url( $learn_url ) . '">'
+            . '<div class="lx-practice-library" data-lx-practice-library>'
             . '<h1 class="lx-practice-heading">' . esc_html( 'Practice Library' ) . '</h1>'
             . '<form class="lx-practice-form" method="get">';
         $html .= '<div class="lx-practice-field"><label for="lx-practice-search">' . esc_html( 'Search' ) . '</label>'
@@ -712,14 +1060,14 @@ final class Exercises {
                 if ( ! is_array( $item ) || empty( $item['title'] ) ) {
                     continue;
                 }
-                $html .= '<article class="lx-practice-card">';
+                $html .= '<article class="lx-practice-card" data-exercise-id="' . (int) $item['id'] . '">';
                 if ( ! empty( $item['thumbnail'] ) ) {
                     $html .= '<img class="lx-practice-thumbnail" src="' . esc_url( $item['thumbnail'] ) . '" alt="" loading="lazy" decoding="async">';
                 }
                 $html .= '<div class="lx-practice-body">';
                 $url = ! empty( $item['url'] ) ? (string) $item['url'] : '';
                 if ( '' !== $url ) {
-                    $html .= '<h2 class="lx-practice-title"><a href="' . esc_url( $url ) . '">' . esc_html( $item['title'] ) . '</a></h2>';
+                    $html .= '<h2 class="lx-practice-title"><a href="' . esc_url( $url ) . '" data-open-exercise="' . (int) $item['id'] . '">' . esc_html( $item['title'] ) . '</a></h2>';
                 } else {
                     $html .= '<h2 class="lx-practice-title">' . esc_html( $item['title'] ) . '</h2>';
                 }
@@ -740,6 +1088,8 @@ final class Exercises {
             }
             $html .= '</div>';
         }
+        $html .= '</div>';
+        $html .= '<div class="lx-practice-workspace" data-lx-practice-workspace hidden aria-live="polite"></div>';
         return $html . '</section>';
     }
 
@@ -838,24 +1188,17 @@ final class Exercises {
             $parts[] = '<dl class="lx-key-facts lx-exercises-facts">' . implode( '', $facts ) . '</dl>';
         }
 
-        foreach ( array( 'learning_objective' => 'Learning Objective', 'materials' => 'Materials' ) as $name => $heading ) {
-            if ( ! $allowed( $name ) ) {
-                continue;
-            }
-            $text = $plain( self::value( $name, $post_id ) );
+        if ( $allowed( 'learning_objective' ) ) {
+            $text = $plain( self::value( 'learning_objective', $post_id ) );
             if ( '' !== $text ) {
-                $parts[] = '<h2 class="lx-exercises-section-title">' . esc_html( $heading ) . '</h2>'
+                $parts[] = '<h2 class="lx-exercises-section-title">' . esc_html( 'Learning Objective' ) . '</h2>'
                     . '<p class="lx-exercises-text">' . nl2br( esc_html( $text ) ) . '</p>';
             }
         }
 
-        if ( $allowed( 'instructions' ) ) {
-            $instructions = self::value( 'instructions', $post_id );
-            if ( is_string( $instructions ) && '' !== trim( wp_strip_all_tags( $instructions ) ) ) {
-                $body = function_exists( 'wp_kses_post' ) ? wp_kses_post( $instructions ) : $instructions;
-                $parts[] = '<h2 class="lx-exercises-section-title">' . esc_html( 'Instructions' ) . '</h2>'
-                    . '<div class="lx-exercises-instructions">' . $body . '</div>';
-            }
+        $workspace = self::render_workspace( $post_id );
+        if ( '' !== $workspace ) {
+            $parts[] = $workspace;
         }
 
         if ( $allowed( 'reference_images' ) ) {
@@ -917,7 +1260,9 @@ final class Exercises {
             }
         }
 
-        return '<div class="lx-scope lx-exercises lx-exercises-single">' . implode( '', $parts ) . '</div>';
+        $header = class_exists( '\\LexiconAtlas\\Workspace' ) && method_exists( '\\LexiconAtlas\\Workspace', 'header' )
+            ? \LexiconAtlas\Workspace::header( 'practice' ) : '';
+        return $header . '<div class="lx-scope lx-exercises lx-exercises-single">' . implode( '', $parts ) . '</div>';
     }
 
     public static function enqueue_assets(): void {

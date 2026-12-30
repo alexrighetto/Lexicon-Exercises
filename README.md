@@ -2,7 +2,21 @@
 
 Practical art exercises linked to Lexicon art terms.
 
-Version **1.2.0**. Repository: https://github.com/alexrighetto/Lexicon-Exercises
+Version **1.3.0**. Repository: https://github.com/alexrighetto/Lexicon-Exercises
+
+## 1.3.0 — Guided Practice workspace and ordered exercise steps
+
+Lexicon Exercises 1.3.0 adds the approved Practice workspace and the `exercise_steps` ACF repeater.
+
+- Single exercise pages and the Practice library now use a three-panel guided workspace: ordered step sequence (active step highlighted), step media (video, image or both), and instructions, exercise-level materials, duration and checkpoint. Previous/Next navigation is persistent; step changes update `?step=` without a full page reload, and browser history/deep links restore the active step.
+- When an exercise is opened from Learn, the workspace keeps `from_lesson`, `from_step` and `from_title` and shows **Return to <lesson>** back to the originating Learning Path lesson.
+- `exercise_steps` replaces the single instruction model in the frontend. Each row has `step_title` (text), `step_instructions` (wysiwyg), `step_image` (image), `step_video` (oembed), `step_duration` (number) and `step_checkpoint` (textarea). Step numbers are generated from row order. Image-only, video-only, text-only and mixed-media steps are all valid.
+- The legacy `instructions` field and the first allowed reference image render as one fallback step when `exercise_steps` is empty. Existing exercise-level materials and metadata stay unchanged and stored content is not migrated.
+- Server-side authorization covers the workspace REST endpoint `GET /wp-json/lexicon/v1/exercise/{id}/workspace`, every step subfield and media URL, and the server-rendered seed. Denied fields are omitted before the response is sent; responses are private and no-store.
+- The shared workspace header/search shell is provided by Atlas 0.13.0 when active. Mobile Practice keeps a visible horizontal step sequence, prominent media/instructions and sticky Previous/Next navigation without horizontal page scrolling.
+- Core Field Setup registers `exercise.exercise_steps` as a repeater with all six subfield contracts. ACF PRO remains the definition authority; no CPT, taxonomy or ACF field is registered in PHP.
+- **Manual ACF import required:** re-import [acf-json/group_lexicon_exercises.json](acf-json/group_lexicon_exercises.json) in ACF → Tools → Import (or deploy it through the ACF Local JSON folder) to add the `exercise_steps` repeater. The plugin does not import or modify ACF definitions automatically.
+- Tests: `php tests/plugin.test.php` (358 checks) and `node tests/practice.test.js`.
 
 ## 1.2.0 — Practice library and Learning Paths integration
 
@@ -96,14 +110,14 @@ The post type definition preserves the `lexicon_exercise` key, labels, public si
 ## WordPress setup and safe transition
 
 1. Back up the database before changing the definition source.
-2. Install and activate ACF PRO, Lexicon Core 0.8.0+, and Lexicon Art Term Data. Keep Lexicon Exercises active while you import the JSON definitions.
-3. Open **ACF → Tools → Import**. Import `post_type_lexicon_exercise.json`, the four `taxonomy_exercise_*.json` files and `group_lexicon_exercises.json` (or re-import the post type JSON to add featured image support). ACF reads the existing content and registers the structures; do not edit the JSON files into PHP or add another registration layer.
-4. Update Lexicon Exercises to 1.2.0 (`lexicon-exercises.zip` from the GitHub release).
+2. Install and activate ACF PRO, Lexicon Core 0.8.1+, and Lexicon Art Term Data. Keep Lexicon Exercises active while you import the JSON definitions.
+3. Open **ACF → Tools → Import**. Import `post_type_lexicon_exercise.json`, the four `taxonomy_exercise_*.json` files and `group_lexicon_exercises.json` (re-import the field group JSON to add the new `exercise_steps` repeater and its six subfields). ACF reads the existing content and registers the structures; do not edit the JSON files into PHP or add another registration layer.
+4. Update Lexicon Exercises to 1.3.0 (`lexicon-exercises.zip` from the GitHub release).
 5. Verify in **ACF → Post Types** that **Exercises** (`lexicon_exercise`) is active. Confirm the URL slug is `exercise`, archive is disabled, REST is enabled, supports include title, page attributes and featured image, and existing exercise posts remain visible and editable. Open an existing exercise URL and an art term page with `[lexicon_exercises]` to confirm the existing content and shortcode still work.
 6. Open **Lexicon Settings → Field Setup**, confirm the `exercise.*` requirements are mapped to the ACF field keys, and set membership policies if required.
 7. Add exercises under **Exercises → Add New**, fill the ACF fields, select one or more **Related art terms** and set a featured image if desired.
-8. Add `[lexicon_exercises]` to the art term layout or a shortcode block on art term pages. Create a dedicated page with `[lexicon_practice]` for the Practice library. The plugin does not create pages automatically.
-9. Existing `premium_exercises` content is preserved without migration or deletion. Atlas 0.12.0 no longer renders that legacy section; move or recreate content manually if you decide to use the new exercise posts.
+8. Add `[lexicon_exercises]` to the art term layout or a shortcode block on art term pages. Create dedicated pages with `[lexicon_practice]` for the Practice library and `[lexicon_learn]` for Learn. The plugin does not create pages automatically. If the Practice page is named `practice`, global search and Learn links route to it; otherwise links use the exercise permalink.
+9. Existing `premium_exercises` content is preserved without migration or deletion. Atlas 0.13.0 does not render that legacy section; move or recreate content manually if you decide to use the new exercise posts.
 
 If the plugin update runs before the JSON import, existing content remains in the database. The **Exercises** post type and its URLs return as soon as `post_type_lexicon_exercise.json` is imported. Flush permalinks if the `exercise` URLs do not resolve immediately.
 
@@ -111,12 +125,13 @@ Protected reference images use the existing Atlas `la_private_media` infrastruct
 
 ## Release workflow
 
-The GitHub workflow `.github/workflows/build-release.yml` runs PHP lint, tests and JSON validation on pushes, then on tag `v*` builds `lexicon-exercises.zip` with the single root folder `lexicon-exercises/` and publishes a standard GitHub Release. The Core updater reads that release asset. Use tag `v1.2.0` for this version.
+The GitHub workflow `.github/workflows/build-release.yml` runs PHP lint, tests and JSON validation on pushes, then on tag `v*` builds `lexicon-exercises.zip` with the single root folder `lexicon-exercises/` and publishes a standard GitHub Release. The Core updater reads that release asset. Use tag `v1.3.0` for this version.
 
 ## Tests
 
 ```bash
 php tests/plugin.test.php
+node tests/practice.test.js
 ```
 
 Live WordPress, ACF PRO, PMPro and browser verification are pending in the development environment.

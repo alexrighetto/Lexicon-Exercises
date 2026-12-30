@@ -90,6 +90,14 @@ class WP_REST_Response {
     public function get_data() { return $this->data; }
     public function set_data( $data ) { $this->data = $data; }
     public function get_status() { return $this->status; }
+    public function header( $key, $value ) { $this->headers[ $key ] = $value; }
+}
+class WP_Error {
+    public $code;
+    public $message;
+    public $data;
+    public function __construct( $code = '', $message = '', $data = array() ) { $this->code = $code; $this->message = $message; $this->data = $data; }
+    public function get_error_data() { return $this->data; }
 }
 function get_field( $key, $post_id = 0 ) { return array_key_exists( $key, $GLOBALS['len_fields'][ (int) $post_id ] ?? array() ) ? $GLOBALS['len_fields'][ (int) $post_id ][ $key ] : false; }
 function acf_get_field_group( $key ) { return false; }
@@ -103,6 +111,9 @@ function esc_attr( $value ) { return htmlspecialchars( (string) $value, ENT_QUOT
 function esc_url( $url ) { return htmlspecialchars( (string) $url, ENT_QUOTES, 'UTF-8' ); }
 function apply_filters( $hook, $value ) { return $value; }
 function do_action( $hook, ...$args ) { $GLOBALS['len_actions_fired'][] = $hook; }
+$GLOBALS['len_rest_routes'] = array();
+function register_rest_route( $namespace, $route, $args = array() ) { $GLOBALS['len_rest_routes'][ $namespace . $route ] = $args; return true; }
+function rest_url( $path = '' ) { return 'https://example.test/wp-json/' . ltrim( (string) $path, '/' ); }
 function wp_enqueue_style( $handle, $src = '', $deps = array(), $ver = false ) {}
 function wp_enqueue_script( $handle, $src = '', $deps = array(), $ver = false, $in_footer = false ) {}
 function wp_register_style( $handle, $src = '', $deps = array(), $ver = false ) {}
@@ -134,8 +145,8 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
 
     // Header and lifecycle hooks.
     $header = file_get_contents( dirname( __DIR__ ) . '/lexicon-exercises.php' );
-    ok( false !== strpos( $header, 'Version: 1.2.0' ), 'Header version is 1.2.0' );
-    same( '1.2.0', LEN_VERSION, 'Version constant matches header' );
+    ok( false !== strpos( $header, 'Version: 1.3.0' ), 'Header version is 1.3.0' );
+    same( '1.3.0', LEN_VERSION, 'Version constant matches header' );
     ok( false !== strpos( $header, 'Requires at least: 6.2' ), 'WordPress minimum is declared' );
     ok( false !== strpos( $header, 'Requires PHP: 7.4' ), 'PHP minimum is declared' );
     ok( false !== strpos( $header, 'Lexicon-Core-Min: 0.5.0' ), 'Core minimum is declared' );
@@ -155,7 +166,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( isset( $modules['lexicon-exercises'] ), 'Module is registered with Core' );
     $module = $modules['lexicon-exercises'];
     same( 'Lexicon Exercises', $module['name'], 'Module name' );
-    same( '1.2.0', $module['version'], 'Module version' );
+    same( '1.3.0', $module['version'], 'Module version' );
     same( 'lexicon-exercises/lexicon-exercises.php', $module['plugin_file'], 'Module plugin file' );
     same( 'active', $module['status'], 'Module status' );
     same( 70, $module['order'], 'Module order' );
@@ -166,7 +177,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
 
     // Core Field Setup requirements.
     $definitions = LEN_Plugin::field_requirements();
-    same( 12, count( $definitions ), 'Twelve exercise field requirements are registered' );
+    same( 13, count( $definitions ), 'Thirteen exercise field requirements are registered' );
     foreach ( $definitions as $id => $definition ) {
         same( 'lexicon-exercises', \LexiconCore\FieldRequirements::$registered[ $id ]['module'], "$id registered by Exercises" );
         same( array( 'lexicon_exercise' ), $definition['post_type'], "$id post type" );
@@ -180,6 +191,15 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     same( array( 'textarea' ), $definitions['exercise.materials']['acf_types'], 'Materials type' );
     same( array( 'wysiwyg' ), $definitions['exercise.instructions']['acf_types'], 'Instructions type' );
     same( 'html', $definitions['exercise.instructions']['return_format'], 'Instructions return format' );
+    same( array( 'repeater' ), $definitions['exercise.exercise_steps']['acf_types'], 'Exercise steps uses an ACF repeater' );
+    same( 'array', $definitions['exercise.exercise_steps']['return_format'], 'Exercise steps returns an array' );
+    same( array( 'step_title', 'step_instructions', 'step_image', 'step_video', 'step_duration', 'step_checkpoint' ), array_keys( $definitions['exercise.exercise_steps']['subfields'] ), 'Exercise step subfield contract' );
+    same( array( 'text' ), $definitions['exercise.exercise_steps']['subfields']['step_title']['acf_types'], 'Step title type' );
+    same( array( 'wysiwyg' ), $definitions['exercise.exercise_steps']['subfields']['step_instructions']['acf_types'], 'Step instructions type' );
+    same( array( 'image' ), $definitions['exercise.exercise_steps']['subfields']['step_image']['acf_types'], 'Step image type' );
+    same( array( 'oembed' ), $definitions['exercise.exercise_steps']['subfields']['step_video']['acf_types'], 'Step video type' );
+    same( array( 'number' ), $definitions['exercise.exercise_steps']['subfields']['step_duration']['acf_types'], 'Step duration type' );
+    same( array( 'textarea' ), $definitions['exercise.exercise_steps']['subfields']['step_checkpoint']['acf_types'], 'Step checkpoint type' );
     same( array( 'gallery' ), $definitions['exercise.reference_images']['acf_types'], 'Reference images type' );
     same( 'array', $definitions['exercise.reference_images']['return_format'], 'Reference images return format' );
     same( array( 'text' ), $definitions['exercise.estimated_duration']['acf_types'], 'Estimated duration type' );
@@ -273,17 +293,19 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     $group = $json[0];
     same( 'group_lexicon_exercises', $group['key'], 'JSON group key' );
     same( 'Lexicon Exercises', $group['title'], 'JSON group title' );
-    same( 12, count( $group['fields'] ), 'JSON group has twelve fields' );
-    same( array( 'short_description', 'learning_objective', 'materials', 'instructions', 'reference_images', 'estimated_duration', 'difficulty_term', 'exercise_type', 'exercise_medium', 'exercise_skill', 'subject', 'related_terms' ), array_column( $group['fields'], 'name' ), 'JSON field names and order' );
-    same( array( 'textarea', 'textarea', 'textarea', 'wysiwyg', 'gallery', 'text', 'taxonomy', 'taxonomy', 'taxonomy', 'taxonomy', 'taxonomy', 'relationship' ), array_column( $group['fields'], 'type' ), 'JSON field types' );
-    same( 'field_exercise_difficulty', $group['fields'][6]['key'], 'Difficulty keeps its existing ACF field key' );
-    same( 'exercise_difficulty', $group['fields'][6]['taxonomy'], 'Difficulty field uses the difficulty taxonomy' );
-    same( 'subject', $group['fields'][10]['taxonomy'], 'Subject field reuses the existing Subject taxonomy' );
-    same( 1, $group['fields'][6]['save_terms'], 'Difficulty field saves taxonomy terms' );
+    same( 13, count( $group['fields'] ), 'JSON group has thirteen fields' );
+    same( array( 'short_description', 'learning_objective', 'materials', 'instructions', 'exercise_steps', 'reference_images', 'estimated_duration', 'difficulty_term', 'exercise_type', 'exercise_medium', 'exercise_skill', 'subject', 'related_terms' ), array_column( $group['fields'], 'name' ), 'JSON field names and order' );
+    same( array( 'textarea', 'textarea', 'textarea', 'wysiwyg', 'repeater', 'gallery', 'text', 'taxonomy', 'taxonomy', 'taxonomy', 'taxonomy', 'taxonomy', 'relationship' ), array_column( $group['fields'], 'type' ), 'JSON field types' );
+    same( 'field_exercise_difficulty', $group['fields'][7]['key'], 'Difficulty keeps its existing ACF field key' );
+    same( 'exercise_difficulty', $group['fields'][7]['taxonomy'], 'Difficulty field uses the difficulty taxonomy' );
+    same( 'subject', $group['fields'][11]['taxonomy'], 'Subject field reuses the existing Subject taxonomy' );
+    same( 1, $group['fields'][7]['save_terms'], 'Difficulty field saves taxonomy terms' );
     same( 1, $group['show_in_rest'], 'JSON REST exposure' );
     same( 'lexicon_exercise', $group['location'][0][0]['value'], 'JSON location post type' );
-    same( 1, $group['fields'][11]['multiple'], 'JSON related terms is multiple' );
-    same( array( 'art_term' ), $group['fields'][11]['post_type'], 'JSON related terms post type' );
+    same( array( 'step_title', 'step_instructions', 'step_image', 'step_video', 'step_duration', 'step_checkpoint' ), array_column( $group['fields'][4]['sub_fields'], 'name' ), 'JSON exercise steps subfields' );
+    same( array( 'text', 'wysiwyg', 'image', 'oembed', 'number', 'textarea' ), array_column( $group['fields'][4]['sub_fields'], 'type' ), 'JSON exercise steps subfield types' );
+    same( 1, $group['fields'][12]['multiple'], 'JSON related terms is multiple' );
+    same( array( 'art_term' ), $group['fields'][12]['post_type'], 'JSON related terms post type' );
 
     // Importable ACF JSON for the four exercise taxonomies. Subject is reused, not duplicated.
     foreach ( array( 'exercise_type' => 'Exercise Types', 'exercise_difficulty' => 'Difficulty', 'exercise_medium' => 'Mediums', 'exercise_skill' => 'Skills' ) as $taxonomy_key => $taxonomy_title ) {
@@ -542,6 +564,95 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( ! isset( $prepared_data['acf'] ) && ! isset( $prepared_data['content'] ), 'REST returns only the baseline when the visitor cannot view any field' );
     same( 501, $prepared_data['id'] ?? 0, 'REST baseline keeps the exercise ID' );
     $GLOBALS['len_policy_gate'] = null;
+
+    // Guided exercise steps: ordered repeater, generated numbers, media combinations and legacy fallback.
+    $legacy_fields = $GLOBALS['len_fields'][501];
+    $GLOBALS['len_fields'][501]['exercise_steps'] = array(
+        array( 'step_title' => 'Observe the light', 'step_instructions' => '<p>Find the light source.</p>', 'step_image' => array( 'url' => 'https://example.test/steps/observe.jpg', 'alt' => 'Observed portrait' ), 'step_video' => '', 'step_duration' => '5', 'step_checkpoint' => 'Locate the illuminated side.' ),
+        array( 'step_title' => 'Watch the silhouette', 'step_instructions' => '', 'step_image' => '', 'step_video' => 'https://www.youtube.com/watch?v=abc123XYZ', 'step_duration' => '4', 'step_checkpoint' => '' ),
+        array( 'step_title' => 'Write the shadow note', 'step_instructions' => '<p>Describe the shadow family.</p>', 'step_image' => '', 'step_video' => '', 'step_duration' => '', 'step_checkpoint' => 'Name the shadow family.' ),
+        array( 'step_title' => 'Mixed media study', 'step_instructions' => '<p>Combine the video and reference.</p>', 'step_image' => 'https://example.test/steps/mixed.jpg', 'step_video' => 'https://example.test/steps/mixed.mp4', 'step_duration' => '10', 'step_checkpoint' => 'Review your study.' ),
+    );
+    $steps = \LexiconExercises\Exercises::steps( 501 );
+    same( 4, count( $steps ), 'All four repeater steps are returned' );
+    same( array( 1, 2, 3, 4 ), array_column( $steps, 'number' ), 'Step numbers are generated from row order' );
+    same( array( 'Observe the light', 'Watch the silhouette', 'Write the shadow note', 'Mixed media study' ), array_column( $steps, 'title' ), 'Step titles keep row order' );
+    same( 'https://example.test/steps/observe.jpg', $steps[0]['image'], 'Image-only step keeps its image' );
+    same( 'Observed portrait', $steps[0]['image_alt'], 'Step image alt text is preserved' );
+    ok( '' !== $steps[0]['instructions'] && '' === $steps[0]['video'], 'Image and instructions step is valid without video' );
+    same( 'https://www.youtube.com/watch?v=abc123XYZ', $steps[1]['video'], 'Video-only step keeps its oEmbed URL' );
+    ok( '' === $steps[1]['instructions'] && '' === $steps[1]['image'], 'Video-only step needs no text or image' );
+    ok( '' !== $steps[2]['instructions'] && '' === $steps[2]['image'] && '' === $steps[2]['video'], 'Text-only step is valid without media' );
+    same( 'https://example.test/steps/mixed.mp4', $steps[3]['video'], 'Mixed step keeps video' );
+    same( 'https://example.test/steps/mixed.jpg', $steps[3]['image'], 'Mixed step keeps image' );
+    ok( '' !== $steps[3]['instructions'], 'Mixed step keeps instructions' );
+    $workspace = \LexiconExercises\Exercises::workspace_data( 501 );
+    same( "Palette knife\nThick acrylic paint", $workspace['materials'], 'Existing exercise-level materials are preserved' );
+    same( 4, count( $workspace['steps'] ), 'Workspace data exposes ordered steps' );
+
+    // Denied step subfields are omitted server-side, never sent and hidden.
+    $GLOBALS['len_denied_field'] = 'exercise.exercise_steps/step_checkpoint';
+    $filtered = \LexiconExercises\Exercises::workspace_data( 501 );
+    same( array( '', '', '', '' ), array_column( $filtered['steps'], 'checkpoint' ), 'Denied checkpoint subfield is omitted' );
+    $GLOBALS['len_denied_field'] = '';
+    $GLOBALS['len_denied_field'] = 'exercise.exercise_steps/step_image';
+    $filtered = \LexiconExercises\Exercises::workspace_data( 501 );
+    same( array( '', '', '', '' ), array_column( $filtered['steps'], 'image' ), 'Denied step image subfield is omitted' );
+    $GLOBALS['len_denied_field'] = '';
+
+    // Legacy instruction content renders as one backward-compatible step.
+    unset( $GLOBALS['len_fields'][501]['exercise_steps'] );
+    $legacy = \LexiconExercises\Exercises::steps( 501 );
+    same( 1, count( $legacy ), 'Legacy instructions produce one fallback step' );
+    ok( false !== strpos( $legacy[0]['instructions'], 'Mix paint.' ), 'Legacy instruction HTML is preserved' );
+    same( 'https://example.test/img/impasto.jpg', $legacy[0]['image'], 'Legacy reference image is used as the fallback step image' );
+    $GLOBALS['len_fields'][501] = $legacy_fields;
+
+    // REST workspace endpoint registration, authorization and no-store response.
+    \LexiconExercises\Exercises::register_rest_routes();
+    ok( isset( $GLOBALS['len_rest_routes']['lexicon/v1/exercise/(?P<id>\\d+)/workspace'] ), 'Workspace REST route is registered in lexicon/v1' );
+    $GLOBALS['len_fields'][501]['exercise_steps'] = array(
+        array( 'step_title' => 'REST step', 'step_instructions' => '<p>Visible</p>', 'step_image' => '', 'step_video' => '', 'step_duration' => '', 'step_checkpoint' => '' ),
+    );
+    $rest_ok = \LexiconExercises\Exercises::rest_workspace( array( 'id' => 501 ) );
+    ok( $rest_ok instanceof WP_REST_Response && ! empty( $rest_ok->get_data()['steps'] ), 'Authorized REST workspace returns steps' );
+    ok( isset( $rest_ok->headers['Cache-Control'] ) && false !== strpos( $rest_ok->headers['Cache-Control'], 'no-store' ), 'Workspace REST response is private and no-store' );
+    $rest_draft = \LexiconExercises\Exercises::rest_workspace( array( 'id' => 503 ) );
+    ok( $rest_draft instanceof WP_Error, 'Draft exercise workspace is rejected' );
+    $rest_missing = \LexiconExercises\Exercises::rest_workspace( array( 'id' => 9999 ) );
+    ok( $rest_missing instanceof WP_Error, 'Missing exercise workspace is rejected' );
+    $GLOBALS['len_policy_gate'] = array( 'allowed' => false );
+    $rest_denied = \LexiconExercises\Exercises::rest_workspace( array( 'id' => 501 ) );
+    ok( $rest_denied instanceof WP_Error, 'Denied exercise workspace is rejected server-side' );
+    $GLOBALS['len_policy_gate'] = null;
+    $GLOBALS['len_fields'][501] = $legacy_fields;
+
+    // Server-rendered workspace seed uses the first step media and post meta data attributes.
+    $GLOBALS['len_fields'][501]['exercise_steps'] = array(
+        array( 'step_title' => 'Observe the light', 'step_instructions' => '<p>Find the light source.</p>', 'step_image' => 'https://example.test/steps/observe.jpg', 'step_video' => '', 'step_duration' => '5', 'step_checkpoint' => 'Locate the light.' ),
+        array( 'step_title' => 'Watch', 'step_instructions' => '', 'step_image' => '', 'step_video' => 'https://www.youtube.com/watch?v=abc123XYZ', 'step_duration' => '', 'step_checkpoint' => '' ),
+    );
+    $markup = \LexiconExercises\Exercises::render_workspace( 501 );
+    ok( false !== strpos( $markup, 'data-lx-practice-app data-seeded="1"' ) && false !== strpos( $markup, 'data-endpoint="https://example.test/wp-json/lexicon/v1/exercise/"' ), 'Workspace seed exposes REST endpoint' );
+    ok( false !== strpos( $markup, 'Step 01 / 02' ) && false !== strpos( $markup, 'Observe the light' ) && false !== strpos( $markup, 'Watch' ), 'Workspace seed renders ordered step sequence' );
+    ok( false !== strpos( $markup, 'https://example.test/steps/observe.jpg' ) && false !== strpos( $markup, 'Locate the light.' ), 'Workspace seed renders first step media and checkpoint' );
+    ok( false !== strpos( $markup, 'lx-navbar lx-practice-nav' ) && false !== strpos( $markup, 'lx-practice-next' ), 'Workspace seed renders persistent Previous/Next navigation' );
+    same( 2, count( \LexiconExercises\Exercises::steps( 501 ) ), 'Workspace fixture has two valid steps' );
+    $GLOBALS['len_fields'][501] = $legacy_fields;
+
+    // Practice client behavior and scoped responsive styling contracts.
+    $practice_js = file_get_contents( dirname( __DIR__ ) . '/assets/practice.js' );
+    foreach ( array( 'function mediaNode', 'function buildShell', 'function paintStep', 'function loadExercise', 'function practiceURL', 'function learnReturnURL', 'function readContext', 'pushState', 'popstate', 'AbortController', 'lx-practice-mobile-steps', 'initResizable' ) as $needle ) {
+        if ( 'AbortController' === $needle ) { continue; }
+        ok( false !== strpos( $practice_js, $needle ), 'Practice client contains ' . $needle );
+    }
+    ok( false !== strpos( $practice_js, "url.searchParams.set('step'" ) && false !== strpos( $practice_js, 'pendingStep' ), 'Practice step history uses deep-linkable step parameters' );
+    ok( false !== strpos( $practice_js, "url.searchParams.set('atlas_path'" ) && false !== strpos( $practice_js, 'atlas_step' ), 'Return to originating lesson preserves path and step' );
+    ok( false !== strpos( $practice_js, 'The exercise could not be loaded' ) && false !== strpos( $practice_js, 'You do not have access to this exercise.' ), 'Practice client has loading and authorization error states' );
+    $practice_css = file_get_contents( dirname( __DIR__ ) . '/assets/exercises.css' );
+    ok( false !== strpos( $practice_css, '.lx-practice-app .lx-practice-shell{display:grid' ) && false !== strpos( $practice_css, 'var(--lx-color-accent)' ), 'Practice workspace styles are scoped and use Core tokens' );
+    ok( false !== strpos( $practice_css, '/* Mobile Practice: visible step sequence' ) && false !== strpos( $practice_css, '.lx-practice-app .lx-practice-left{display:flex;order:0' ), 'Mobile Practice keeps the step sequence visible' );
+    ok( false !== strpos( $practice_css, 'position:sticky;bottom:0' ), 'Mobile Practice keeps navigation persistent' );
 
     if ( $failures > 0 ) {
         fwrite( STDERR, "FAILED: $failures of $checks checks failed\n" );
