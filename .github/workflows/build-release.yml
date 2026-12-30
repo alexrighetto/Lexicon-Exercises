@@ -29,6 +29,8 @@ jobs:
           for test in tests/*.test.php; do
             php "$test"
           done
+          node --check assets/practice.js
+          node tests/practice.test.js
       - name: Validate version and ACF JSON
         id: version
         run: |
