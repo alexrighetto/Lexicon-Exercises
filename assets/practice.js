@@ -136,7 +136,7 @@
 
   function backLabel(state) {
     if (state.fromLesson) return 'Return to ' + (state.fromTitle || 'lesson');
-    return state.hasLibrary ? 'Back to practice library' : 'Back to practice library';
+    return state.hasLibrary ? 'Back to Workshop' : 'Back to Workshop';
   }
 
   function buildShell(root, state) {
@@ -146,7 +146,7 @@
     shell.dataset.lxResizable = 'practice';
 
     const left = el('aside', 'lx-practice-left lx-panel');
-    left.setAttribute('aria-label', 'Exercise steps');
+    left.setAttribute('aria-label', 'Activity steps');
     const back = el('a', 'lx-practice-back', backLabel(state));
     if (state.fromLesson) back.href = learnReturnURL(state);
     else back.href = state.pageURL || data.url || '#';
@@ -158,7 +158,7 @@
       });
     }
     left.append(back);
-    left.append(el('h1', 'lx-practice-title', data.title || 'Guided exercise'));
+    left.append(el('h1', 'lx-practice-title', data.title || 'Guided activity'));
     const meta = [];
     if (data.estimated_duration) meta.push(data.estimated_duration);
     if (steps.length) meta.push(steps.length + ' ' + (steps.length === 1 ? 'step' : 'steps'));
@@ -181,7 +181,9 @@
     left.append(list);
     const foot = el('div', 'lx-panel-foot');
     foot.append(el('span', 'lx-step-count', steps.length ? 'Step ' + pad(1) + ' / ' + pad(steps.length) : 'No steps'));
-    left.append(foot);
+    const progress = el('div', 'lx-workshop-progress');
+    progress.setAttribute('aria-live', 'polite');
+    left.append(foot, progress);
 
     const splitLeft = el('div', 'lx-splitter');
     splitLeft.setAttribute('role', 'separator');
@@ -192,10 +194,10 @@
 
     const center = el('main', 'lx-practice-center lx-panel');
     const topline = el('div', 'lx-step-topline');
-    topline.append(el('span', 'lx-step-position', steps.length ? 'Step ' + pad(1) + ' / ' + pad(steps.length) : 'Guided exercise'));
+    topline.append(el('span', 'lx-step-position', steps.length ? 'Step ' + pad(1) + ' / ' + pad(steps.length) : 'Guided activity'));
     const mobileLabel = el('label', 'lx-practice-mobile-steps-wrap', 'Step');
     const mobileSelect = el('select', 'lx-practice-mobile-steps');
-    mobileSelect.setAttribute('aria-label', 'Choose exercise step');
+    mobileSelect.setAttribute('aria-label', 'Choose activity step');
     steps.forEach((step, index) => {
       const option = el('option', '', pad(index + 1) + '. ' + (step.title || 'Step ' + (index + 1)));
       option.value = String(index);
@@ -210,6 +212,14 @@
     center.append(media);
     const caption = el('div', 'lx-step-caption');
     center.append(caption);
+    if (data.progress && data.progress.available && state.nonce) {
+      const completion = el('button', 'lx-workshop-complete', 'Mark step as completed');
+      completion.type = 'button';
+      completion.addEventListener('click', () => completeStep(root, state));
+      const status = el('p', 'lx-workshop-progress-status');
+      status.setAttribute('role', 'status');
+      center.append(completion, status);
+    }
 
     const splitRight = el('div', 'lx-splitter');
     splitRight.setAttribute('role', 'separator');
@@ -261,7 +271,7 @@
     const count = shell.querySelector('.lx-step-count');
     if (count) count.textContent = total ? 'Step ' + pad(state.index + 1) + ' / ' + pad(total) : 'No steps';
     const position = shell.querySelector('.lx-step-position');
-    if (position) position.textContent = total ? 'Step ' + pad(state.index + 1) + ' / ' + pad(total) : 'Guided exercise';
+    if (position) position.textContent = total ? 'Step ' + pad(state.index + 1) + ' / ' + pad(total) : 'Guided activity';
     const select = shell.querySelector('.lx-practice-mobile-steps');
     if (select) select.value = String(state.index);
     const heading = shell.querySelector('.lx-step-heading');
@@ -281,6 +291,12 @@
     const right = shell.querySelector('.lx-practice-right');
     if (right) {
       right.replaceChildren();
+      [['learning_objective', 'Learning Objective'], ['safety_precautions', 'Safety Precautions']].forEach(([field, label]) => {
+        if (!data[field]) return;
+        const section = el('section', 'lx-practice-section');
+        section.append(el('h2', '', label), el('p', 'lx-practice-materials', data[field]));
+        right.append(section);
+      });
       if (step.instructions) {
         const section = el('section', 'lx-practice-section');
         section.append(el('h2', '', 'Instructions'));
@@ -293,6 +309,11 @@
         const section = el('section', 'lx-practice-section');
         section.append(el('h2', '', 'Materials'));
         section.append(el('p', 'lx-practice-materials', data.materials));
+        right.append(section);
+      }
+      if (data.evaluation_criteria) {
+        const section = el('section', 'lx-practice-section');
+        section.append(el('h2', '', 'Evaluation Criteria'), el('p', 'lx-practice-materials', data.evaluation_criteria));
         right.append(section);
       }
       if (step.checkpoint) {
@@ -314,6 +335,70 @@
     const navCurrent = shell.querySelector('.lx-practice-nav-current');
     if (navCount) navCount.textContent = total ? pad(state.index + 1) + ' / ' + pad(total) : '';
     if (navCurrent) navCurrent.textContent = title;
+    paintProgress(root, state);
+  }
+
+  function paintProgress(root, state) {
+    const data = state.data || {};
+    const progress = data.progress;
+    if (!progress || !progress.available) return;
+    const done = new Set(progress.completed || []);
+    const total = (data.steps || []).length;
+    const status = root.querySelector('.lx-workshop-progress');
+    if (status) {
+      status.replaceChildren();
+      const label = done.size + ' of ' + total + ' steps completed';
+      const meter = el('progress', 'lx-workshop-meter');
+      meter.max = Math.max(1, total);
+      meter.value = done.size;
+      meter.setAttribute('aria-label', label);
+      status.append(el('span', '', label), meter);
+    }
+    root.querySelectorAll('.lx-practice-step').forEach((button, index) => {
+      const completed = done.has(index + 1);
+      button.classList.toggle('is-completed', completed);
+      const number = button.querySelector('.lx-step-number');
+      if (number) number.textContent = completed ? '✓' : pad(index + 1);
+      if (completed) button.setAttribute('aria-label', (data.steps[index].title || 'Step ' + (index + 1)) + ', completed');
+      else button.removeAttribute('aria-label');
+    });
+    const button = root.querySelector('.lx-workshop-complete');
+    if (button) {
+      button.disabled = !total || done.has(state.index + 1) || !!state.saving;
+      button.textContent = done.has(state.index + 1) ? 'Step completed' : 'Mark step as completed';
+    }
+  }
+
+  async function completeStep(root, state) {
+    const data = state.data;
+    const index = state.index;
+    const step = data && data.steps && data.steps[index];
+    if (!step || !step.progress_key || !state.nonce || state.saving) return;
+    state.saving = true;
+    paintProgress(root, state);
+    const report = (message) => {
+      const status = root.querySelector('.lx-workshop-progress-status');
+      if (state.data === data && status) status.textContent = message;
+    };
+    try {
+      const response = await fetch(state.endpoint + data.id + '/progress', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': state.nonce },
+        body: JSON.stringify({ step: index + 1, key: step.progress_key })
+      });
+      if (!response.ok) throw new Error('Unable to save');
+      const progress = await response.json();
+      if (!Array.isArray(progress.completed)) throw new Error('Invalid response');
+      if (state.data === data) {
+        data.progress = progress;
+        report('Progress saved.');
+      }
+    } catch (err) {
+      report('Progress was not saved. Reload or try again.');
+    } finally {
+      state.saving = false;
+      paintProgress(root, state);
+    }
   }
 
   function goStep(root, index, push = true) {
@@ -351,13 +436,13 @@
     workspace.replaceChildren();
     const box = el('div', 'lx-practice-error');
     box.setAttribute('role', 'alert');
-    box.append(el('h1', '', 'This exercise is not available.'));
-    box.append(el('p', '', message || 'It may be restricted or removed. Try again or return to the practice library.'));
+    box.append(el('h1', '', 'This activity is not available.'));
+    box.append(el('p', '', message || 'It may be restricted or removed. Try again or return to Workshop.'));
     const actions = el('div', 'lx-practice-error-actions');
     const retry = el('button', 'lx-practice-retry', 'Try again');
     retry.type = 'button';
     retry.addEventListener('click', () => loadExercise(root, state.currentId, state, false));
-    const back = el('a', 'lx-practice-back', state.hasLibrary ? 'Back to practice library' : 'Back to exercise');
+    const back = el('a', 'lx-practice-back', state.hasLibrary ? 'Back to Workshop' : 'Back to activity');
     back.href = state.pageURL || (state.data && state.data.url) || window.location.href;
     if (state.hasLibrary) {
       back.addEventListener('click', (event) => {
@@ -382,11 +467,14 @@
   async function loadExercise(root, id, state, push) {
     const numeric = Number(id);
     if (!Number.isFinite(numeric) || numeric <= 0) return;
+    if (state.loadController) state.loadController.abort();
+    state.loadController = typeof AbortController !== 'undefined' ? new AbortController() : null;
     state.currentId = numeric;
+    const requestVersion = state.requestVersion = (state.requestVersion || 0) + 1;
     setLibraryVisible(root, false);
     const workspace = root.querySelector('[data-lx-practice-workspace]');
     if (workspace) {
-      workspace.replaceChildren(el('p', 'lx-practice-loading', 'Loading exercise…'));
+      workspace.replaceChildren(el('p', 'lx-practice-loading', 'Loading activity…'));
       workspace.setAttribute('aria-busy', 'true');
       workspace.hidden = false;
     }
@@ -396,30 +484,36 @@
       response = await fetch(state.endpoint + numeric + '/workspace', {
         credentials: 'same-origin',
         cache: 'no-store',
-        headers: { Accept: 'application/json' }
+        signal: state.loadController ? state.loadController.signal : undefined,
+        headers: Object.assign({ Accept: 'application/json' }, state.nonce ? { 'X-WP-Nonce': state.nonce } : {})
       });
     } catch (err) {
+      if (state.requestVersion !== requestVersion) return;
       if (workspace) workspace.removeAttribute('aria-busy');
-      showError(root, state, 'The exercise could not be loaded. Check your connection and try again.');
+      showError(root, state, 'The activity could not be loaded. Check your connection and try again.');
       return;
     }
+    if (state.requestVersion !== requestVersion) return;
     if (!response.ok) {
       if (workspace) workspace.removeAttribute('aria-busy');
-      showError(root, state, response.status === 403 ? 'You do not have access to this exercise.' : 'The exercise could not be loaded.');
+      showError(root, state, response.status === 403 ? 'You do not have access to this activity.' : 'The activity could not be loaded.');
       return;
     }
     let data;
     try { data = await response.json(); } catch (err) { data = null; }
+    if (state.requestVersion !== requestVersion) return;
     if (!data || typeof data !== 'object' || !data.id) {
       if (workspace) workspace.removeAttribute('aria-busy');
-      showError(root, state, 'The exercise response was not valid.');
+      showError(root, state, 'The activity response was not valid.');
       return;
     }
     if (workspace) workspace.removeAttribute('aria-busy');
     state.data = data;
     const stepCount = Array.isArray(data.steps) ? data.steps.length : 0;
     const pendingStep = Number.isInteger(state.pendingStep) ? state.pendingStep : 0;
-    state.index = stepCount ? Math.max(0, Math.min(stepCount - 1, pendingStep)) : 0;
+    const nextIncomplete = (data.steps || []).findIndex((step, index) => !(data.progress && data.progress.completed || []).includes(index + 1));
+    const resume = !push && new URLSearchParams(window.location.search).has('step') ? pendingStep : Math.max(0, nextIncomplete);
+    state.index = stepCount ? Math.max(0, Math.min(stepCount - 1, resume)) : 0;
     state.pendingStep = 0;
     renderWorkspace(root, state);
   }
@@ -427,6 +521,8 @@
   function closeWorkspace(root, push) {
     const state = root._lxPractice;
     if (!state || !state.hasLibrary) return;
+    if (state.loadController) state.loadController.abort();
+    state.requestVersion = (state.requestVersion || 0) + 1;
     state.data = null;
     state.currentId = 0;
     state.index = 0;
@@ -441,7 +537,7 @@
     }
     setLibraryVisible(root, true);
     const context = document.querySelector('[data-lx-workspace-header] .lx-workspace-context');
-    if (context) context.textContent = 'Practice';
+    if (context) context.textContent = 'Workshop';
     const library = root.querySelector('[data-lx-practice-library]');
     const title = library && library.querySelector('.lx-practice-heading');
     if (title) {
@@ -454,6 +550,7 @@
     const params = new URLSearchParams(window.location.search);
     const header = document.querySelector('[data-lx-workspace-header]');
     return {
+      nonce: root.dataset.restNonce || '',
       endpoint: root.dataset.endpoint || '/wp-json/lexicon/v1/exercise/',
       pageURL: root.dataset.pageUrl || window.location.href,
       learnURL: root.dataset.learnUrl || (header && header.dataset.learnUrl) || '',
@@ -489,7 +586,8 @@
         if (data && data.id) {
           state.data = data;
           state.currentId = Number(data.id) || 0;
-          state.index = 0;
+          const incomplete = (data.steps || []).findIndex((step, index) => !(data.progress && data.progress.completed || []).includes(index + 1));
+          state.index = new URLSearchParams(window.location.search).has('step') ? state.pendingStep : Math.max(0, incomplete);
           renderWorkspace(root, state);
         }
       } catch (err) { /* legacy server markup remains usable */ }

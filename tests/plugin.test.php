@@ -49,6 +49,7 @@ function wp_doing_ajax() { return false; }
 function wp_doing_cron() { return false; }
 function current_user_can( $cap, $id = null ) { return 'admin' === $GLOBALS['len_current_screen'] && 3 === (int) $GLOBALS['len_user']; }
 function get_current_user_id() { return (int) $GLOBALS['len_user']; }
+function wp_verify_nonce( $nonce, $action ) { return 'valid' === $nonce && 'wp_rest' === $action; }
 function is_user_logged_in() { return $GLOBALS['len_user'] > 0; }
 function is_singular( $type = '' ) { return isset( $GLOBALS['len_singular'] ) && $GLOBALS['len_singular'] === $type; }
 function get_the_ID() { return $GLOBALS['len_queried_id']; }
@@ -160,12 +161,14 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( isset( $GLOBALS['len_filters']['the_content'] ), 'Single exercise content filter is registered' );
     ok( isset( $GLOBALS['len_actions']['lexicon_core_field_policies_saved'] ), 'Core policy cache hook is registered' );
 
+    ok( isset( $GLOBALS['len_shortcodes']['lexicon_workshop'] ), 'Workshop shortcode alias is registered' );
+
     // Core module registration.
     LEN_Plugin::on_plugins_loaded();
     $modules = \LexiconCore\ModuleRegistry::$modules;
     ok( isset( $modules['lexicon-exercises'] ), 'Module is registered with Core' );
     $module = $modules['lexicon-exercises'];
-    same( 'Lexicon Exercises', $module['name'], 'Module name' );
+    same( 'Lexicon Workshop', $module['name'], 'Module name' );
     same( '1.3.1', $module['version'], 'Module version' );
     same( 'lexicon-exercises/lexicon-exercises.php', $module['plugin_file'], 'Module plugin file' );
     same( 'active', $module['status'], 'Module status' );
@@ -177,7 +180,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
 
     // Core Field Setup requirements.
     $definitions = LEN_Plugin::field_requirements();
-    same( 13, count( $definitions ), 'Thirteen exercise field requirements are registered' );
+    same( 15, count( $definitions ), 'Fifteen activity field requirements are registered' );
     foreach ( $definitions as $id => $definition ) {
         same( 'lexicon-exercises', \LexiconCore\FieldRequirements::$registered[ $id ]['module'], "$id registered by Exercises" );
         same( 'lexicon_exercise', $definition['post_type'], "$id post type" );
@@ -193,7 +196,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     same( 'html', $definitions['exercise.instructions']['return_format'], 'Instructions return format' );
     same( array( 'repeater' ), $definitions['exercise.exercise_steps']['acf_types'], 'Exercise steps uses an ACF repeater' );
     same( 'array', $definitions['exercise.exercise_steps']['return_format'], 'Exercise steps returns an array' );
-    same( array( 'step_title', 'step_instructions', 'step_image', 'step_video', 'step_duration', 'step_checkpoint' ), array_keys( $definitions['exercise.exercise_steps']['subfields'] ), 'Exercise step subfield contract' );
+    same( array( 'step_title', 'step_instructions', 'step_image', 'step_video', 'step_duration', 'step_checkpoint', 'step_video_file' ), array_keys( $definitions['exercise.exercise_steps']['subfields'] ), 'Exercise step subfield contract' );
     same( array( 'text' ), $definitions['exercise.exercise_steps']['subfields']['step_title']['acf_types'], 'Step title type' );
     same( array( 'wysiwyg' ), $definitions['exercise.exercise_steps']['subfields']['step_instructions']['acf_types'], 'Step instructions type' );
     same( array( 'image' ), $definitions['exercise.exercise_steps']['subfields']['step_image']['acf_types'], 'Step image type' );
@@ -244,18 +247,18 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( is_array( $post_type_json ), 'Post type JSON is valid JSON' );
     $post_type = is_array( $post_type_json ) && isset( $post_type_json['key'] ) ? $post_type_json : array();
     same( 'post_type_lexicon_exercise', $post_type['key'] ?? '', 'Post type JSON has a post_type_ key' );
-    same( 'Exercises', $post_type['title'] ?? '', 'Post type title is Exercises' );
+    same( 'Activities', $post_type['title'] ?? '', 'Post type title is Exercises' );
     same( true, $post_type['active'] ?? null, 'Post type JSON is active' );
     same( 'lexicon_exercise', $post_type['post_type'] ?? '', 'Post type JSON preserves lexicon_exercise key' );
-    same( 'Exercises', $post_type['labels']['name'] ?? '', 'Post type plural label' );
-    same( 'Exercise', $post_type['labels']['singular_name'] ?? '', 'Post type singular label' );
-    same( 'Exercises', $post_type['labels']['menu_name'] ?? '', 'Post type menu label' );
-    same( 'Add New Exercise', $post_type['labels']['add_new_item'] ?? '', 'Post type add new label' );
-    same( 'Edit Exercise', $post_type['labels']['edit_item'] ?? '', 'Post type edit label' );
-    same( 'New Exercise', $post_type['labels']['new_item'] ?? '', 'Post type new label' );
-    same( 'View Exercise', $post_type['labels']['view_item'] ?? '', 'Post type view label' );
-    same( 'Search Exercises', $post_type['labels']['search_items'] ?? '', 'Post type search label' );
-    same( 'No exercises found', $post_type['labels']['not_found'] ?? '', 'Post type not found label' );
+    same( 'Activities', $post_type['labels']['name'] ?? '', 'Post type plural label' );
+    same( 'Activity', $post_type['labels']['singular_name'] ?? '', 'Post type singular label' );
+    same( 'Workshop', $post_type['labels']['menu_name'] ?? '', 'Post type menu label' );
+    same( 'Add New Activity', $post_type['labels']['add_new_item'] ?? '', 'Post type add new label' );
+    same( 'Edit Activity', $post_type['labels']['edit_item'] ?? '', 'Post type edit label' );
+    same( 'New Activity', $post_type['labels']['new_item'] ?? '', 'Post type new label' );
+    same( 'View Activity', $post_type['labels']['view_item'] ?? '', 'Post type view label' );
+    same( 'Search Activities', $post_type['labels']['search_items'] ?? '', 'Post type search label' );
+    same( 'No activities found', $post_type['labels']['not_found'] ?? '', 'Post type not found label' );
     same( true, $post_type['public'] ?? null, 'Post type is public' );
     same( false, $post_type['hierarchical'] ?? null, 'Post type is not hierarchical' );
     same( false, $post_type['exclude_from_search'] ?? null, 'Post type is included in search' );
@@ -292,23 +295,23 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( is_array( $json ) && 1 === count( $json ), 'ACF JSON is a one-group export' );
     $group = $json[0];
     same( 'group_lexicon_exercises', $group['key'], 'JSON group key' );
-    same( 'Lexicon Exercises', $group['title'], 'JSON group title' );
-    same( 13, count( $group['fields'] ), 'JSON group has thirteen fields' );
-    same( array( 'short_description', 'learning_objective', 'materials', 'instructions', 'exercise_steps', 'reference_images', 'estimated_duration', 'difficulty_term', 'exercise_type', 'exercise_medium', 'exercise_skill', 'subject', 'related_terms' ), array_column( $group['fields'], 'name' ), 'JSON field names and order' );
-    same( array( 'textarea', 'textarea', 'textarea', 'wysiwyg', 'repeater', 'gallery', 'text', 'taxonomy', 'taxonomy', 'taxonomy', 'taxonomy', 'taxonomy', 'relationship' ), array_column( $group['fields'], 'type' ), 'JSON field types' );
+    same( 'Lexicon Workshop', $group['title'], 'JSON group title' );
+    same( 15, count( $group['fields'] ), 'JSON group has fifteen fields' );
+    same( array( 'short_description', 'learning_objective', 'materials', 'instructions', 'exercise_steps', 'reference_images', 'estimated_duration', 'difficulty_term', 'exercise_type', 'exercise_medium', 'exercise_skill', 'subject', 'related_terms', 'safety_precautions', 'evaluation_criteria' ), array_column( $group['fields'], 'name' ), 'JSON field names and order' );
+    same( array( 'textarea', 'textarea', 'textarea', 'wysiwyg', 'repeater', 'gallery', 'text', 'taxonomy', 'taxonomy', 'taxonomy', 'taxonomy', 'taxonomy', 'relationship', 'textarea', 'textarea' ), array_column( $group['fields'], 'type' ), 'JSON field types' );
     same( 'field_exercise_difficulty', $group['fields'][7]['key'], 'Difficulty keeps its existing ACF field key' );
     same( 'exercise_difficulty', $group['fields'][7]['taxonomy'], 'Difficulty field uses the difficulty taxonomy' );
     same( 'subject', $group['fields'][11]['taxonomy'], 'Subject field reuses the existing Subject taxonomy' );
     same( 1, $group['fields'][7]['save_terms'], 'Difficulty field saves taxonomy terms' );
     same( 1, $group['show_in_rest'], 'JSON REST exposure' );
     same( 'lexicon_exercise', $group['location'][0][0]['value'], 'JSON location post type' );
-    same( array( 'step_title', 'step_instructions', 'step_image', 'step_video', 'step_duration', 'step_checkpoint' ), array_column( $group['fields'][4]['sub_fields'], 'name' ), 'JSON exercise steps subfields' );
-    same( array( 'text', 'wysiwyg', 'image', 'oembed', 'number', 'textarea' ), array_column( $group['fields'][4]['sub_fields'], 'type' ), 'JSON exercise steps subfield types' );
+    same( array( 'step_title', 'step_instructions', 'step_image', 'step_video', 'step_duration', 'step_checkpoint', 'step_video_file' ), array_column( $group['fields'][4]['sub_fields'], 'name' ), 'JSON exercise steps subfields' );
+    same( array( 'text', 'wysiwyg', 'image', 'oembed', 'number', 'textarea', 'file' ), array_column( $group['fields'][4]['sub_fields'], 'type' ), 'JSON exercise steps subfield types' );
     same( 1, $group['fields'][12]['multiple'], 'JSON related terms is multiple' );
     same( array( 'art_term' ), $group['fields'][12]['post_type'], 'JSON related terms post type' );
 
     // Importable ACF JSON for the four exercise taxonomies. Subject is reused, not duplicated.
-    foreach ( array( 'exercise_type' => 'Exercise Types', 'exercise_difficulty' => 'Difficulty', 'exercise_medium' => 'Mediums', 'exercise_skill' => 'Skills' ) as $taxonomy_key => $taxonomy_title ) {
+    foreach ( array( 'exercise_type' => 'Activity Types', 'exercise_difficulty' => 'Difficulty', 'exercise_medium' => 'Mediums', 'exercise_skill' => 'Skills' ) as $taxonomy_key => $taxonomy_title ) {
         $tax_path = dirname( __DIR__ ) . '/acf-json/taxonomy_' . $taxonomy_key . '.json';
         ok( is_file( $tax_path ), 'ACF taxonomy JSON exists: ' . $taxonomy_key );
         $tax_json = json_decode( file_get_contents( $tax_path ), true );
@@ -372,7 +375,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     same( 'publish', $query['post_status'], 'Listing only queries published exercises' );
     same( -1, $query['numberposts'], 'Listing returns all related exercises' );
     ok( false !== strpos( $html, 'lx-callout lx-callout--practice lx-exercises' ), 'Listing uses Design System callout' );
-    ok( false !== strpos( $html, 'Practical Exercises' ), 'Listing heading is rendered' );
+    ok( false !== strpos( $html, 'Workshop Activities' ), 'Listing heading is rendered' );
     ok( false !== strpos( $html, 'Build an Impasto Study' ), 'Related exercise is listed' );
     ok( false !== strpos( $html, 'Spread thick paint with a palette knife.' ), 'Short description is listed' );
     ok( false !== strpos( $html, '45 minutes' ) && false !== strpos( $html, 'Intermediate' ), 'Duration and difficulty are listed' );
@@ -414,7 +417,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( false !== strpos( $single, 'Instructions' ) && false !== strpos( $single, 'Apply with one stroke.' ), 'Single instructions' );
     ok( false !== strpos( $single, 'https://example.test/img/impasto.jpg' ), 'Single reference image' );
     ok( false !== strpos( $single, '45 minutes' ) && false !== strpos( $single, 'Intermediate' ), 'Single duration and difficulty' );
-    ok( false !== strpos( $single, 'Exercise Type' ) && false !== strpos( $single, 'Drawing' ), 'Single renders taxonomy terms' );
+    ok( false !== strpos( $single, 'Activity Type' ) && false !== strpos( $single, 'Drawing' ), 'Single renders taxonomy terms' );
     ok( false !== strpos( $single, 'Subject' ) && false !== strpos( $single, 'Composition' ), 'Single renders shared Subject terms' );
     ok( false !== strpos( $single, 'Related Art Terms' ) && false !== strpos( $single, 'Impasto' ) && false !== strpos( $single, 'Brushwork' ), 'Single related art terms' );
     $GLOBALS['len_singular'] = null;
@@ -494,7 +497,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     $_GET = array();
     $practice = \LexiconExercises\Exercises::render_practice();
     ok( false !== strpos( $practice, 'lx-scope lx-exercises lx-practice' ), 'Practice library uses Design System scope' );
-    ok( false !== strpos( $practice, 'Practice Library' ), 'Practice library heading is rendered' );
+    ok( false !== strpos( $practice, 'Workshop' ), 'Practice library heading is rendered' );
     ok( false !== strpos( $practice, 'name="lx_practice_search"' ), 'Practice library has search input' );
     ok( false !== strpos( $practice, 'name="lx_practice_subject"' ), 'Practice library has Subject filter' );
     ok( false !== strpos( $practice, 'name="lx_practice_exercise_type"' ), 'Practice library has Exercise Type filter' );
@@ -530,7 +533,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
 
     $_GET = array( 'lx_practice_search' => 'no-such-exercise' );
     $empty_practice = \LexiconExercises\Exercises::render_practice();
-    ok( false !== strpos( $empty_practice, 'No matching exercises.' ), 'Practice library shows an empty state' );
+    ok( false !== strpos( $empty_practice, 'No matching activities.' ), 'Practice library shows an empty state' );
     ok( false === strpos( $empty_practice, 'Build an Impasto Study' ), 'Practice search hides non-matching exercises' );
     $_GET = array();
 
@@ -590,6 +593,19 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     same( "Palette knife\nThick acrylic paint", $workspace['materials'], 'Existing exercise-level materials are preserved' );
     same( 4, count( $workspace['steps'] ), 'Workspace data exposes ordered steps' );
 
+    $GLOBALS['len_fields'][501]['safety_precautions'] = 'Read the SDS.';
+    $GLOBALS['len_fields'][501]['evaluation_criteria'] = 'Evaluate the result.';
+    $GLOBALS['len_fields'][501]['exercise_steps'][0]['step_video_file'] = array( 'url' => 'https://example.test/steps/demo.mp4' );
+    $workspace = \LexiconExercises\Exercises::workspace_data( 501 );
+    same( 'https://example.test/steps/demo.mp4', $workspace['steps'][0]['video'], 'Uploaded video is supported alongside image' );
+    same( 'Read the SDS.', $workspace['safety_precautions'], 'Safety guidance is exposed' );
+    same( 'Evaluate the result.', $workspace['evaluation_criteria'], 'Evaluation criteria are exposed' );
+    $GLOBALS['len_denied_field'] = 'exercise.exercise_steps/step_video_file';
+    $workspace = \LexiconExercises\Exercises::workspace_data( 501 );
+    same( '', $workspace['steps'][0]['video'], 'Denied native video is not exposed' );
+    $GLOBALS['len_denied_field'] = '';
+    unset( $GLOBALS['len_fields'][501]['exercise_steps'][0]['step_video_file'] );
+
     // Denied step subfields are omitted server-side, never sent and hidden.
     $GLOBALS['len_denied_field'] = 'exercise.exercise_steps/step_checkpoint';
     $filtered = \LexiconExercises\Exercises::workspace_data( 501 );
@@ -627,6 +643,30 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     $GLOBALS['len_policy_gate'] = null;
     $GLOBALS['len_fields'][501] = $legacy_fields;
 
+    // Workshop progress: login / nonce required; success is explicit and idempotent.
+    $request = new class {
+        public $params = array( 'id' => 501, 'step' => 1, 'key' => '' );
+        public $nonce = '';
+        public function get_param( $key ) { return $this->params[ $key ] ?? null; }
+        public function get_header( $key ) { return $this->nonce; }
+    };
+    $saved_user = $GLOBALS['len_user'];
+    $GLOBALS['len_user'] = 0;
+    ok( \LexiconExercises\Exercises::rest_progress_permission( $request ) instanceof WP_Error, 'Anonymous progress denied' );
+    $GLOBALS['len_user'] = 2;
+    ok( \LexiconExercises\Exercises::rest_progress_permission( $request ) instanceof WP_Error, 'Missing nonce denied' );
+    $request->nonce = 'valid';
+    $data = \LexiconExercises\Exercises::workspace_data( 501 );
+    $request->params['key'] = $data['steps'][0]['progress_key'];
+    $done = \LexiconExercises\Exercises::rest_progress( $request );
+    ok( $done instanceof WP_REST_Response, 'Explicit step completion succeeds' );
+    same( array( 1 ), $done->get_data()['completed'], 'Progress stored and restored' );
+    $again = \LexiconExercises\Exercises::rest_progress( $request );
+    same( array( 1 ), $again->get_data()['completed'], 'Repeated completion remains idempotent' );
+    $request->params['key'] = 'stale';
+    ok( \LexiconExercises\Exercises::rest_progress( $request ) instanceof WP_Error, 'Stale key rejected' );
+    $GLOBALS['len_user'] = $saved_user;
+
     // Server-rendered workspace seed uses the first step media and post meta data attributes.
     $GLOBALS['len_fields'][501]['exercise_steps'] = array(
         array( 'step_title' => 'Observe the light', 'step_instructions' => '<p>Find the light source.</p>', 'step_image' => 'https://example.test/steps/observe.jpg', 'step_video' => '', 'step_duration' => '5', 'step_checkpoint' => 'Locate the light.' ),
@@ -648,7 +688,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     }
     ok( false !== strpos( $practice_js, "url.searchParams.set('step'" ) && false !== strpos( $practice_js, 'pendingStep' ), 'Practice step history uses deep-linkable step parameters' );
     ok( false !== strpos( $practice_js, "url.searchParams.set('atlas_path'" ) && false !== strpos( $practice_js, 'atlas_step' ), 'Return to originating lesson preserves path and step' );
-    ok( false !== strpos( $practice_js, 'The exercise could not be loaded' ) && false !== strpos( $practice_js, 'You do not have access to this exercise.' ), 'Practice client has loading and authorization error states' );
+    ok( false !== strpos( $practice_js, 'The activity could not be loaded' ) && false !== strpos( $practice_js, 'You do not have access to this activity.' ), 'Practice client has loading and authorization error states' );
     $practice_css = file_get_contents( dirname( __DIR__ ) . '/assets/exercises.css' );
     ok( false !== strpos( $practice_css, '.lx-practice-app .lx-practice-shell{display:grid' ) && false !== strpos( $practice_css, 'var(--lx-color-accent)' ), 'Practice workspace styles are scoped and use Core tokens' );
     ok( false !== strpos( $practice_css, '/* Mobile Practice: visible step sequence' ) && false !== strpos( $practice_css, '.lx-practice-app .lx-practice-left{display:flex;order:0' ), 'Mobile Practice keeps the step sequence visible' );

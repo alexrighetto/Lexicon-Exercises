@@ -10,14 +10,14 @@ function lexicon_exercises_page_needs_assets(): bool {
     if ( ! function_exists( 'is_singular' ) ) {
         return false;
     }
-    if ( is_singular( \LEN_Plugin::post_type() ) || ( function_exists( 'is_page' ) && is_page( 'practice' ) ) ) {
+    if ( is_singular( \LEN_Plugin::post_type() ) || ( function_exists( 'is_page' ) && ( is_page( 'practice' ) || is_page( 'workshop' ) ) ) ) {
         return true;
     }
     if ( ! is_singular() || ! function_exists( 'get_queried_object_id' ) || ! function_exists( 'get_post_field' ) ) {
         return false;
     }
     $content = get_post_field( 'post_content', (int) get_queried_object_id() );
-    return is_string( $content ) && ( false !== strpos( $content, '[lexicon_exercises' ) || false !== strpos( $content, '[lexicon_practice' ) );
+    return is_string( $content ) && ( false !== strpos( $content, '[lexicon_exercises' ) || false !== strpos( $content, '[lexicon_practice' ) || false !== strpos( $content, '[lexicon_workshop' ) );
 }
 
 /**

@@ -68,3 +68,15 @@ namespace LexiconCore {
         public static function enqueue_components() { self::$enqueued++; }
     }
 }
+
+namespace LexiconCore\Account {
+    class Progress {
+        const ACTIVITY_STEP_COMPLETED = 'activity_step_completed';
+        private static $events = array();
+        public static function events( $user ) { return array_values( self::$events[ $user ] ?? array() ); }
+        public static function record( $user, $event ) {
+            self::$events[ $user ][ $event['event_key'] ] = $event;
+            return $event;
+        }
+    }
+}

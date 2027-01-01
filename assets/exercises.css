@@ -220,3 +220,12 @@
   .lx-practice-app .lx-practice-nav-current{display:none}
   .lx-practice-embedded .lx-practice-workspace{height:auto;min-height:0}
 }
+
+/* Workshop uses the existing Practice shell and Core design tokens. */
+.lx-exercises .lx-icon{width:1em;height:1em;vertical-align:-.125em;margin-inline-end:.3em}
+.lx-exercises .lx-workshop-progress{display:grid;gap:.35rem;padding:.7rem;font-size:.8rem}
+.lx-exercises .lx-workshop-meter{width:100%;accent-color:var(--lx-color-accent)}
+.lx-exercises .lx-workshop-complete{border:1px solid var(--lx-color-accent);background:transparent;color:inherit;font:inherit;border-radius:.35rem;padding:.65rem 1rem;align-self:start;cursor:pointer}
+.lx-exercises .lx-workshop-complete:disabled{opacity:.65;cursor:default}
+.lx-exercises .lx-workshop-progress-status{font-size:.8rem;min-height:1em}
+.lx-exercises .lx-practice-step.is-completed .lx-step-number{font-weight:700;color:var(--lx-color-accent)}
