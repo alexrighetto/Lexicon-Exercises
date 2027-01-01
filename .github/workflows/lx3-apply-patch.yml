@@ -1,0 +1,27 @@
+name: LX3 apply patches
+on:
+  push:
+    branches: [perf/asset-manager-adoption]
+    paths: ['.lx3-patch/**']
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: perf/asset-manager-adoption
+          fetch-depth: 0
+      - name: Bump version
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 - <<'PY'
+import glob
+for p in ['lexicon-exercises.php'] + glob.glob('includes/*.php') + ['tests/plugin.test.php']:
+    s=open(p).read()
+    open(p,'w').write(s.replace('1.3.0','1.3.1'))
+PY
+          git add -u
+          git diff --cached --quiet || (git commit -m "release: prepare Exercises 1.3.1 candidate" && git push)
