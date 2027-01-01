@@ -22,6 +22,7 @@ $GLOBALS['len_query_result'] = array();
 $GLOBALS['len_user'] = 0;
 $GLOBALS['len_password'] = false;
 $GLOBALS['len_current_screen'] = '';
+$GLOBALS['len_rest_editor_post'] = 0;
 $GLOBALS['len_mappings'] = array();
 $GLOBALS['len_policy_gate'] = null;
 
@@ -47,7 +48,12 @@ function is_admin() { return 'admin' === $GLOBALS['len_current_screen']; }
 function is_network_admin() { return false; }
 function wp_doing_ajax() { return false; }
 function wp_doing_cron() { return false; }
-function current_user_can( $cap, $id = null ) { return 'admin' === $GLOBALS['len_current_screen'] && 3 === (int) $GLOBALS['len_user']; }
+function current_user_can( $cap, $id = null ) {
+    if ( 'edit_post' === $cap && 3 === (int) $GLOBALS['len_user'] && (int) $id > 0 && (int) $id === $GLOBALS['len_rest_editor_post'] ) {
+        return true;
+    }
+    return 'admin' === $GLOBALS['len_current_screen'] && 3 === (int) $GLOBALS['len_user'];
+}
 function get_current_user_id() { return (int) $GLOBALS['len_user']; }
 function wp_verify_nonce( $nonce, $action ) { return 'valid' === $nonce && 'wp_rest' === $action; }
 function is_user_logged_in() { return $GLOBALS['len_user'] > 0; }
@@ -146,8 +152,8 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
 
     // Header and lifecycle hooks.
     $header = file_get_contents( dirname( __DIR__ ) . '/lexicon-exercises.php' );
-    ok( false !== strpos( $header, 'Version: 1.4.0' ), 'Header version is 1.4.0' );
-    same( '1.4.0', LEN_VERSION, 'Version constant matches header' );
+    ok( false !== strpos( $header, 'Version: 1.4.1' ), 'Header version is 1.4.1' );
+    same( '1.4.1', LEN_VERSION, 'Version constant matches header' );
     ok( false !== strpos( $header, 'Requires at least: 6.2' ), 'WordPress minimum is declared' );
     ok( false !== strpos( $header, 'Requires PHP: 7.4' ), 'PHP minimum is declared' );
     ok( false !== strpos( $header, 'Lexicon-Core-Min: 0.5.0' ), 'Core minimum is declared' );
@@ -169,7 +175,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( isset( $modules['lexicon-exercises'] ), 'Module is registered with Core' );
     $module = $modules['lexicon-exercises'];
     same( 'Lexicon Workshop', $module['name'], 'Module name' );
-    same( '1.4.0', $module['version'], 'Module version' );
+    same( '1.4.1', $module['version'], 'Module version' );
     same( 'lexicon-exercises/lexicon-exercises.php', $module['plugin_file'], 'Module plugin file' );
     same( 'active', $module['status'], 'Module status' );
     same( 70, $module['order'], 'Module order' );
@@ -567,6 +573,65 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( ! isset( $prepared_data['acf'] ) && ! isset( $prepared_data['content'] ), 'REST returns only the baseline when the visitor cannot view any field' );
     same( 501, $prepared_data['id'] ?? 0, 'REST baseline keeps the exercise ID' );
     $GLOBALS['len_policy_gate'] = null;
+
+    // Native REST editing is authorized per post, including drafts and
+    // ACF repeaters; public membership and workspace restrictions remain.
+    $editor_request = new class {
+        public $context = 'edit';
+        public function get_param( $key ) { return 'context' === $key ? $this->context : null; }
+    };
+    $editor_data = array(
+        'id' => 503, 'status' => 'draft', 'title' => array( 'raw' => 'Draft only' ),
+        'acf' => array( 'related_terms' => array( 42 ), 'exercise_steps' => array(
+            array( 'step_title' => 'First step', 'step_instructions' => '<p>Private instructions.</p>' ),
+            array( 'step_title' => 'Second step', 'step_video_file' => 123 ),
+        ) ),
+    );
+    $saved_rest_user = $GLOBALS['len_user'];
+    $saved_rest_screen = $GLOBALS['len_current_screen'];
+    $GLOBALS['len_current_screen'] = ''; // A real REST request is not wp-admin.
+    $GLOBALS['len_policy_gate'] = array( 'allowed' => false );
+    $GLOBALS['len_rest_editor_post'] = 503;
+
+    $GLOBALS['len_user'] = 3;
+    $response = new WP_REST_Response( $editor_data, 200 );
+    $prepared = \LexiconExercises\Exercises::rest_prepare( $response, $GLOBALS['len_posts'][503], $editor_request );
+    same( $editor_data, $prepared->get_data(), 'Authorized native edit context returns draft status and complete ACF repeater' );
+    same( 'private, no-store', $prepared->headers['Cache-Control'] ?? '', 'Editorial REST response cannot be cached' );
+    $response = new WP_REST_Response( $editor_data, 201 );
+    $prepared = \LexiconExercises\Exercises::rest_prepare( $response, $GLOBALS['len_posts'][503], $editor_request );
+    same( 201, $prepared->get_status(), 'Create response keeps HTTP status' );
+    same( $editor_data, $prepared->get_data(), 'Create response retains saved ACF data for editors' );
+    same( false, \LexiconExercises\Exercises::can_view( 503 ), 'Editorial permission does not publish the draft' );
+    same( array(), \LexiconExercises\Exercises::workspace_data( 503 ), 'Draft workspace remains inaccessible' );
+
+    $editor_request->context = 'view';
+    $prepared = \LexiconExercises\Exercises::rest_prepare( new WP_REST_Response( $editor_data ), $GLOBALS['len_posts'][503], $editor_request );
+    ok( ! isset( $prepared->get_data()['acf'] ), 'Editor view context does not bypass draft or membership protection' );
+    $editor_request->context = 'embed';
+    $prepared = \LexiconExercises\Exercises::rest_prepare( new WP_REST_Response( $editor_data ), $GLOBALS['len_posts'][503], $editor_request );
+    ok( ! isset( $prepared->get_data()['acf'] ), 'Embed context never grants editorial access' );
+    $editor_request->context = 'edit';
+    $other_data = array( 'id' => 501, 'acf' => array( 'instructions' => 'Protected instructions' ) );
+    $prepared = \LexiconExercises\Exercises::rest_prepare( new WP_REST_Response( $other_data ), $GLOBALS['len_posts'][501], $editor_request );
+    ok( ! isset( $prepared->get_data()['acf'] ), 'Edit capability for one post does not expose another protected post' );
+    $GLOBALS['len_rest_editor_post'] = 501;
+    $prepared = \LexiconExercises\Exercises::rest_prepare( new WP_REST_Response( $other_data ), $GLOBALS['len_posts'][501], $editor_request );
+    same( $other_data, $prepared->get_data(), 'Authorized editorial access works for a protected published exercise' );
+    $editor_request->context = 'view';
+    $prepared = \LexiconExercises\Exercises::rest_prepare( new WP_REST_Response( $other_data ), $GLOBALS['len_posts'][501], $editor_request );
+    ok( ! isset( $prepared->get_data()['acf'] ), 'Published protected exercise still honors policies in editor view context' );
+    $editor_request->context = 'edit';
+    $GLOBALS['len_rest_editor_post'] = 503;
+    foreach ( array( 0, 2 ) as $visitor ) {
+        $GLOBALS['len_user'] = $visitor;
+        $prepared = \LexiconExercises\Exercises::rest_prepare( new WP_REST_Response( $editor_data ), $GLOBALS['len_posts'][503], $editor_request );
+        ok( ! isset( $prepared->get_data()['acf'] ), 'Visitor cannot gain editorial access by supplying edit context: ' . $visitor );
+    }
+    $GLOBALS['len_rest_editor_post'] = 0;
+    $GLOBALS['len_policy_gate'] = null;
+    $GLOBALS['len_user'] = $saved_rest_user;
+    $GLOBALS['len_current_screen'] = $saved_rest_screen;
 
     // Guided exercise steps: ordered repeater, generated numbers, media combinations and legacy fallback.
     $legacy_fields = $GLOBALS['len_fields'][501];

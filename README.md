@@ -2,7 +2,13 @@
 
 Practical art exercises linked to Lexicon art terms.
 
-Version **1.4.0**. Repository: https://github.com/alexrighetto/Lexicon-Exercises
+Version **1.4.1**. Repository: https://github.com/alexrighetto/Lexicon-Exercises
+
+## 1.4.1 — Native REST editorial authorization
+
+- Native WordPress REST requests with `context=edit` from an authenticated user with `edit_post` capability for that specific activity retain the original response, including draft status, related terms and the ACF repeater. Editorial responses use private, no-store cache headers.
+- Public `view` and `embed` contexts, workspace endpoints, listings, and learner membership policies remain unchanged. Requesting edit context alone does not grant access.
+- No new endpoint, ACF import, database migration, permission grant or policy change is required for this code correction.
 
 ## 1.4.0 — Lexicon Workshop
 
