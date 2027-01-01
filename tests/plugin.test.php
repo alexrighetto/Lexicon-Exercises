@@ -180,7 +180,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     same( 13, count( $definitions ), 'Thirteen exercise field requirements are registered' );
     foreach ( $definitions as $id => $definition ) {
         same( 'lexicon-exercises', \LexiconCore\FieldRequirements::$registered[ $id ]['module'], "$id registered by Exercises" );
-        same( array( 'lexicon_exercise' ), $definition['post_type'], "$id post type" );
+        same( 'lexicon_exercise', $definition['post_type'], "$id post type" );
         same( 'exercises.exercise_entry', $definition['group'], "$id group" );
         same( false, $definition['required'], "$id is optional" );
         same( true, $definition['read'], "$id is readable" );

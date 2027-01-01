@@ -110,7 +110,7 @@ final class LEN_Plugin {
      */
     public static function field_requirements(): array {
         $base = array(
-            'post_type'  => array( self::POST_TYPE ),
+            'post_type'  => self::POST_TYPE,
             'required'   => false,
             'read'       => true,
             'write'      => true,
