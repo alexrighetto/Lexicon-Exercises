@@ -1,7 +1,7 @@
 [
   {
     "key": "group_lexicon_exercises",
-    "title": "Lexicon Exercises",
+    "title": "Lexicon Workshop",
     "fields": [
       {
         "key": "field_exercise_short_description",
@@ -48,10 +48,10 @@
       },
       {
         "key": "field_exercise_steps",
-        "label": "Exercise steps",
+        "label": "Activity Steps",
         "name": "exercise_steps",
         "type": "repeater",
-        "instructions": "Ordered guided exercise steps. Step numbers are generated automatically from row order. Legacy instructions stay stored and render as a fallback when this repeater is empty.",
+        "instructions": "Ordered activity steps. Numbers follow row order. Legacy instructions remain a fallback when there are no steps.",
         "required": 0,
         "layout": "block",
         "button_label": "Add step",
@@ -69,7 +69,7 @@
           },
           {
             "key": "field_exercise_step_instructions",
-            "label": "Step instructions",
+            "label": "Step description",
             "name": "step_instructions",
             "type": "wysiwyg",
             "instructions": "Instructions for this step.",
@@ -100,7 +100,7 @@
           },
           {
             "key": "field_exercise_step_video",
-            "label": "Step video",
+            "label": "Step video URL",
             "name": "step_video",
             "type": "oembed",
             "instructions": "Optional video URL or oEmbed provider link.",
@@ -131,8 +131,20 @@
             "required": 0,
             "rows": 3,
             "new_lines": ""
+          },
+          {
+            "key": "field_exercise_step_video_file",
+            "label": "Step video file",
+            "name": "step_video_file",
+            "type": "file",
+            "instructions": "Optional native video from the Media Library. If both video fields are filled, the local video is used.",
+            "required": 0,
+            "return_format": "array",
+            "library": "all",
+            "mime_types": "mp4,m4v,webm,ogv"
           }
-        ]
+        ],
+        "collapsed": "field_exercise_step_title"
       },
       {
         "key": "field_exercise_reference_images",
@@ -174,7 +186,7 @@
       },
       {
         "key": "field_exercise_type",
-        "label": "Exercise type",
+        "label": "Activity Type",
         "name": "exercise_type",
         "type": "taxonomy",
         "instructions": "Exercise type terms.",
@@ -258,6 +270,24 @@
         "bidirectional": 0,
         "bidirectional_target": [],
         "multiple": 1
+      },
+      {
+        "key": "field_exercise_safety_precautions",
+        "label": "Safety Precautions",
+        "name": "safety_precautions",
+        "type": "textarea",
+        "required": 0,
+        "rows": 4,
+        "new_lines": ""
+      },
+      {
+        "key": "field_exercise_evaluation_criteria",
+        "label": "Evaluation Criteria",
+        "name": "evaluation_criteria",
+        "type": "textarea",
+        "required": 0,
+        "rows": 4,
+        "new_lines": ""
       }
     ],
     "location": [
@@ -276,7 +306,7 @@
     "instruction_placement": "label",
     "hide_on_screen": "",
     "active": true,
-    "description": "Practical exercise fields for the lexicon_exercise post type. Replace premium_exercises content manually; no automatic migration is performed.",
+    "description": "Workshop activity fields. Existing lexicon_exercise entries and field keys are retained.",
     "show_in_rest": 1
   }
 ]

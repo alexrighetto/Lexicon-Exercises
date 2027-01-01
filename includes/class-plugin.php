@@ -78,9 +78,9 @@ final class LEN_Plugin {
     public static function register_module(): void {
         \LexiconCore\ModuleRegistry::register( array(
             'id'          => 'lexicon-exercises',
-            'name'        => 'Lexicon Exercises',
-            'version'     => defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.3.1',
-            'description' => 'Practical art exercises linked to Lexicon art terms.',
+            'name'        => 'Lexicon Workshop',
+            'version'     => defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.4.0',
+            'description' => 'Practical learning activities linked to Lexicon terms.',
             'core_min'    => self::CORE_MIN,
             'plugin_file' => 'lexicon-exercises/lexicon-exercises.php',
             'status'      => 'active',
@@ -151,7 +151,7 @@ final class LEN_Plugin {
             ) ),
             self::REQUIREMENT_PREFIX . 'exercise_steps' => array_merge( $base, array(
                 'id'            => self::REQUIREMENT_PREFIX . 'exercise_steps',
-                'label'         => 'Exercise steps',
+                'label'         => 'Activity Steps',
                 'description'   => 'Ordered guided exercise steps. Step numbers are generated automatically from row order.',
                 'acf_types'     => array( 'repeater' ),
                 'return_format' => 'array',
@@ -165,7 +165,7 @@ final class LEN_Plugin {
                         'validation'    => array( 'string' ),
                     ),
                     'step_instructions' => array(
-                        'label'         => 'Step instructions',
+                        'label'         => 'Step description',
                         'acf_types'     => array( 'wysiwyg' ),
                         'required'      => false,
                         'return_format' => 'html',
@@ -199,6 +199,10 @@ final class LEN_Plugin {
                         'return_format' => 'string',
                         'validation'    => array( 'string' ),
                     ),
+                    'step_video_file' => array(
+                        'label' => 'Step video file', 'acf_types' => array( 'file' ),
+                        'required' => false, 'return_format' => 'array', 'validation' => array( 'array' ),
+                    ),
                 ),
             ) ),
             self::REQUIREMENT_PREFIX . 'reference_images' => array_merge( $base, array(
@@ -227,7 +231,7 @@ final class LEN_Plugin {
             ) ),
             self::REQUIREMENT_PREFIX . 'exercise_type' => array_merge( $base, array(
                 'id'            => self::REQUIREMENT_PREFIX . 'exercise_type',
-                'label'         => 'Exercise type',
+                'label'         => 'Activity Type',
                 'description'   => 'Exercise type taxonomy terms.',
                 'acf_types'     => array( 'taxonomy' ),
                 'return_format' => 'id',
@@ -266,6 +270,16 @@ final class LEN_Plugin {
                 'validation'    => array( 'object' ),
                 'target'        => 'art_term',
             ) ),
+            self::REQUIREMENT_PREFIX . 'safety_precautions' => array_merge( $base, array(
+                'id' => self::REQUIREMENT_PREFIX . 'safety_precautions', 'label' => 'Safety Precautions',
+                'description' => 'Optional activity guidance.', 'acf_types' => array( 'textarea' ),
+                'return_format' => 'string', 'validation' => array( 'string' ),
+            ) ),
+            self::REQUIREMENT_PREFIX . 'evaluation_criteria' => array_merge( $base, array(
+                'id' => self::REQUIREMENT_PREFIX . 'evaluation_criteria', 'label' => 'Evaluation Criteria',
+                'description' => 'Optional activity guidance.', 'acf_types' => array( 'textarea' ),
+                'return_format' => 'string', 'validation' => array( 'string' ),
+            ) ),
         );
     }
 
@@ -303,10 +317,10 @@ final class LEN_Plugin {
 
     /** Send no-cache headers for singular exercise pages when access can vary by visitor. */
     public static function cache_headers(): void {
-        if ( ! \LexiconExercises\Authorization::active() && ! function_exists( 'pmpro_has_membership_access' ) ) {
+        if ( ! \LexiconExercises\Authorization::active() && ! function_exists( 'pmpro_has_membership_access' ) && ! ( function_exists( 'is_user_logged_in' ) && is_user_logged_in() ) ) {
             return;
         }
-        if ( function_exists( 'is_singular' ) && is_singular( self::post_type() ) ) {
+        if ( ( function_exists( 'is_singular' ) && is_singular( self::post_type() ) ) || ( function_exists( 'is_page' ) && ( is_page( 'practice' ) || is_page( 'workshop' ) ) ) ) {
             \LexiconExercises\Exercises::protect_page_cache();
         }
     }
@@ -333,7 +347,7 @@ final class LEN_Plugin {
             }
         }
         if ( defined( 'LEN_FILE' ) && function_exists( 'plugin_dir_url' ) && function_exists( 'wp_enqueue_style' ) ) {
-            $version = defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.3.1';
+            $version = defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.4.0';
             wp_enqueue_style( 'lexicon-exercises', plugin_dir_url( LEN_FILE ) . 'assets/exercises.css', array(), $version );
             if ( function_exists( 'wp_enqueue_script' ) ) {
                 wp_enqueue_script( 'lexicon-exercises-practice', plugin_dir_url( LEN_FILE ) . 'assets/practice.js', $deps, $version, true );
@@ -342,7 +356,7 @@ final class LEN_Plugin {
         if ( function_exists( 'is_singular' ) && is_singular( self::post_type() ) ) {
             \LexiconExercises\Exercises::enqueue_assets();
         }
-        if ( function_exists( 'is_page' ) && is_page( 'practice' ) ) {
+        if ( function_exists( 'is_page' ) && ( is_page( 'practice' ) || is_page( 'workshop' ) ) ) {
             \LexiconExercises\Exercises::enqueue_assets();
         }
     }

@@ -1,8 +1,18 @@
-# Lexicon Exercises
+# Lexicon Workshop
 
 Practical art exercises linked to Lexicon art terms.
 
-Version **1.3.0**. Repository: https://github.com/alexrighetto/Lexicon-Exercises
+Version **1.4.0**. Repository: https://github.com/alexrighetto/Lexicon-Exercises
+
+## 1.4.0 — Lexicon Workshop
+
+The existing Exercises plugin becomes Workshop in public presentation. An activity is still a `lexicon_exercise`. The existing `exercise_type` taxonomy is now labeled Activity Type; keep all existing terms, and add Exercise, Procedure, Experiment, Observation and Project as editorial terms. No new CPT or taxonomy is registered in PHP.
+
+- `[lexicon_workshop]` is a new alias for `[lexicon_practice]`. Existing pages and URLs remain valid.
+- Preserve the existing `exercise_steps` repeater and all six original subfield keys; add optional `step_video_file` (native attachment), `safety_precautions` and `evaluation_criteria`. The editor can collapse rows using the title. Existing `step_instructions` is relabeled Step description.
+- New step completion is explicit and self-reported; authenticated users on a compatible Core see saved progress. The POST endpoint `/wp-json/lexicon/v1/exercise/{id}/progress` accepts a step number and server-generated key; requires a REST nonce and the same read access as the workspace. Content edits and ordering changes invalidate the affected completion keys. There is no assessment of practical skill, and the Core event history's existing retention limit applies.
+- Existing native REST editor operations remain through ACF's show-in-REST field group and WordPress capabilities. New fields have Core Field Setup requirements; old keys and policy IDs are unchanged.
+- Import the three revised ACF JSON definitions on staging, after exporting and comparing the live definitions. Confirm field mapping and membership policy for new fields before release. Preserve the legacy Practice URL and page ID; only its displayed title need change.
 
 ## 1.3.0 — Guided Practice workspace and ordered exercise steps
 
