@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 global.window = { location: { href: 'https://example.test/practice/' }, origin: 'https://example.test' };
-const { stepKind, videoSource, practiceURL, learnReturnURL, pad } = require('../assets/practice.js');
+const { stepKind, videoSource, mediaChoice, practiceURL, learnReturnURL, pad } = require('../assets/practice.js');
 
 assert.equal(stepKind({ title: 'Observe', image: 'https://example.test/a.jpg' }), 'Reference image');
 assert.equal(stepKind({ title: 'Watch', video: 'https://example.test/a.mp4' }), 'Video demonstration');
@@ -25,3 +25,11 @@ assert.equal(learnReturnURL({ fromLesson: '' }), '');
 assert.equal(pad(3), '03');
 assert.equal(pad(-2), '00');
 console.log('Practice client helpers, history URLs and media tests passed');
+
+assert.equal(mediaChoice({}), 'placeholder');
+assert.equal(mediaChoice({instructions:'Read'}), 'placeholder');
+assert.equal(mediaChoice({image:'https://example.test/a.jpg'}), 'image');
+assert.equal(mediaChoice({video:'https://example.test/a.mp4',image:'https://example.test/a.jpg'}), 'video');
+assert.equal(mediaChoice({video:'https://example.test/watch'}), 'placeholder');
+assert.equal(mediaChoice({video:'javascript:alert(1)'}), 'placeholder');
+assert.equal(practiceURL('https://example.test/exercise/test/',501,{fromLesson:''},2,false),'https://example.test/exercise/test/?step=3');

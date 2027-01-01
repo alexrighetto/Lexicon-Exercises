@@ -65,10 +65,11 @@
     return url.href;
   }
 
-  function practiceURL(pageURL, id, state, stepIndex) {
+  function practiceURL(pageURL, id, state, stepIndex, hasLibrary = true) {
     let url;
     try { url = new URL(pageURL || window.location.href, window.location.href); } catch (err) { url = new URL(window.location.href); }
-    url.searchParams.set('exercise', String(id));
+    if (hasLibrary) url.searchParams.set('exercise', String(id));
+    else url.searchParams.delete('exercise');
     if (state && state.fromLesson) {
       url.searchParams.set('from_lesson', String(state.fromLesson));
       if (state.fromStep) url.searchParams.set('from_step', String(state.fromStep));
@@ -88,48 +89,61 @@
     return value;
   }
 
+  function mediaChoice(step) {
+    const video = videoSource(step && step.video);
+    if (video && video.type !== 'link') return 'video';
+    if (step && step.image) return 'image';
+    return 'placeholder';
+  }
+
+  function placeholderNode() {
+    const backdrop = el('div', 'lx-workshop-placeholder');
+    backdrop.setAttribute('aria-hidden', 'true');
+    return backdrop;
+  }
+
   function mediaNode(step) {
     const box = document.createDocumentFragment();
     const video = videoSource(step.video);
-    if (video) {
+    const choice = mediaChoice(step);
+    if (choice === 'video') {
       if (video.type === 'file') {
         const player = el('video', 'lx-step-video');
         player.controls = true;
         player.preload = 'metadata';
         player.playsInline = true;
         player.src = video.src;
+        if (step.image) player.poster = step.image;
+        player.addEventListener('error', () => {
+          const link = el('a', 'lx-step-video-link', 'Open video demonstration ↗');
+          link.href = video.src; link.target = '_blank'; link.rel = 'noopener';
+          player.replaceWith(placeholderNode(), link);
+        }, { once: true });
         box.append(player);
-      } else if (video.type === 'embed') {
+      } else {
         const frame = el('iframe', 'lx-step-video lx-step-embed');
         frame.src = video.src;
-        frame.title = (step.title || 'Exercise') + ' video';
+        frame.title = (step.title || 'Activity') + ' video';
         frame.loading = 'lazy';
-        frame.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+        frame.allow = 'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share';
         frame.allowFullscreen = true;
         box.append(frame);
-      } else {
-        const link = el('a', 'lx-step-video-link', 'Watch video demonstration ↗');
-        link.href = video.src;
-        link.target = '_blank';
-        link.rel = 'noopener';
-        box.append(link);
       }
-    }
-    if (step.image) {
-      const figure = el('figure', 'lx-step-figure');
+    } else if (choice === 'image') {
       const img = el('img', 'lx-step-image');
       img.src = step.image;
       img.alt = step.image_alt || '';
       img.loading = 'eager';
       img.decoding = 'async';
-      figure.append(img);
-      box.append(figure);
+      img.addEventListener('error', () => img.replaceWith(placeholderNode()), { once: true });
+      box.append(img);
+    } else {
+      box.append(placeholderNode());
     }
-    if (!video && !step.image) {
-      const content = el('div', 'lx-step-text');
-      if (step.instructions) content.innerHTML = decodeHTML(step.instructions);
-      else content.append(el('p', '', 'Follow the instructions for this step.'));
-      box.append(content);
+    if (video && video.type === 'link') {
+      const link = el('a', 'lx-step-video-link', 'Watch video demonstration ↗');
+      link.href = video.src; link.target = '_blank'; link.rel = 'noopener';
+      box.append(link);
     }
     return box;
   }
@@ -142,200 +156,147 @@
   function buildShell(root, state) {
     const data = state.data || {};
     const steps = Array.isArray(data.steps) ? data.steps : [];
-    const shell = el('div', 'lx-practice-shell');
-    shell.dataset.lxResizable = 'practice';
-
-    const left = el('aside', 'lx-practice-left lx-panel');
-    left.setAttribute('aria-label', 'Activity steps');
+    const shell = el('div', 'lx-practice-shell lx-workshop-shell');
+    const header = el('header', 'lx-workshop-header');
     const back = el('a', 'lx-practice-back', backLabel(state));
-    if (state.fromLesson) back.href = learnReturnURL(state);
-    else back.href = state.pageURL || data.url || '#';
+    back.href = state.fromLesson ? learnReturnURL(state) : (state.hasLibrary ? state.pageURL : data.library_url || data.url || '/practice/');
     if (!state.fromLesson && state.hasLibrary) {
-      back.addEventListener('click', (event) => {
+      back.addEventListener('click', event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-        event.preventDefault();
-        closeWorkspace(root, true);
+        event.preventDefault(); closeWorkspace(root, true);
       });
     }
-    left.append(back);
-    left.append(el('h1', 'lx-practice-title', data.title || 'Guided activity'));
-    const meta = [];
-    if (data.estimated_duration) meta.push(data.estimated_duration);
-    if (steps.length) meta.push(steps.length + ' ' + (steps.length === 1 ? 'step' : 'steps'));
-    if (meta.length) left.append(el('p', 'lx-practice-meta', meta.join(' · ')));
-    const list = el('ol', 'lx-practice-steps');
-    steps.forEach((step, index) => {
-      const item = el('li');
-      const button = el('button', 'lx-practice-step');
+    header.append(back, el('h1', 'lx-practice-title', data.title || 'Guided activity'));
+    const meta = [data.estimated_duration, data.difficulty, steps.length ? steps.length + ' ' + (steps.length === 1 ? 'step' : 'steps') : ''].filter(Boolean);
+    if (meta.length) header.append(el('p', 'lx-practice-meta', meta.join(' · ')));
+    if (data.short_description) header.append(el('p', 'lx-workshop-description', data.short_description));
+    const overview = el('div', 'lx-workshop-overview');
+    [['safety_precautions','Safety precautions'], ['materials','Materials'], ['learning_objective','Learning objective'], ['evaluation_criteria','Evaluation criteria']].forEach(([field,label]) => {
+      if (!data[field]) return;
+      const details = el('details', 'lx-workshop-details');
+      if (field === 'safety_precautions') details.open = true;
+      details.append(el('summary', '', label), el('p','lx-practice-materials',data[field]));
+      overview.append(details);
+    });
+    if (overview.childNodes.length) header.append(overview);
+    if (Array.isArray(data.related_terms) && data.related_terms.length) {
+      const related = el('p','lx-workshop-related');
+      related.append(document.createTextNode('Related: '));
+      data.related_terms.forEach((term,i) => {
+        if (i) related.append(document.createTextNode(' · '));
+        const link = el('a','',term.title); link.href = term.url;
+        related.append(link);
+      });
+      header.append(related);
+    }
+    shell.append(header);
+
+    const player = el('section', 'lx-workshop-player');
+    player.setAttribute('aria-label','Workshop player');
+    player.append(el('div', 'lx-step-media'));
+    const controls = el('div','lx-workshop-controls');
+    const topline = el('div','lx-workshop-control-line');
+    topline.append(el('span','lx-step-position',steps.length ? 'Step ' + pad(1) + ' / ' + pad(steps.length) : 'No steps'));
+    if (typeof player.requestFullscreen === 'function' && document.fullscreenEnabled) {
+      const fullscreen = el('button','lx-workshop-fullscreen','Fullscreen');
+      fullscreen.type = 'button';
+      fullscreen.addEventListener('click', async () => {
+        try {
+          if (document.fullscreenElement === player) await document.exitFullscreen();
+          else await player.requestFullscreen();
+          fullscreen.textContent = document.fullscreenElement === player ? 'Exit fullscreen' : 'Fullscreen';
+        } catch (err) { /* native playback remains available */ }
+      });
+      topline.append(fullscreen);
+    }
+    controls.append(topline);
+    const timeline = el('ol','lx-workshop-timeline lx-practice-steps');
+    timeline.setAttribute('aria-label','Activity steps');
+    steps.forEach((step,index) => {
+      const item = el('li','lx-workshop-marker');
+      const button = el('button','lx-practice-step');
       button.type = 'button';
       button.dataset.stepIndex = String(index);
-      button.append(el('span', 'lx-step-number', pad(index + 1)));
-      const copy = el('span', 'lx-step-copy');
-      copy.append(el('span', 'lx-step-title', step.title || ('Step ' + (index + 1))));
-      copy.append(el('span', 'lx-step-kind', stepKind(step)));
-      button.append(copy);
-      button.addEventListener('click', () => goStep(root, index));
-      item.append(button);
-      list.append(item);
+      button.title = step.title || 'Step ' + (index + 1);
+      button.setAttribute('aria-label','Step ' + (index + 1) + ': ' + button.title);
+      button.append(el('span','lx-step-number',String(index + 1)));
+      button.addEventListener('click', () => goStep(root,index));
+      item.append(button); timeline.append(item);
     });
-    left.append(list);
-    const foot = el('div', 'lx-panel-foot');
-    foot.append(el('span', 'lx-step-count', steps.length ? 'Step ' + pad(1) + ' / ' + pad(steps.length) : 'No steps'));
-    const progress = el('div', 'lx-workshop-progress');
-    progress.setAttribute('aria-live', 'polite');
-    left.append(foot, progress);
+    controls.append(timeline);
+    const progress = el('div','lx-workshop-progress');
+    progress.setAttribute('aria-live','polite');
+    controls.append(progress);
+    player.append(controls); shell.append(player);
 
-    const splitLeft = el('div', 'lx-splitter');
-    splitLeft.setAttribute('role', 'separator');
-    splitLeft.setAttribute('aria-orientation', 'vertical');
-    splitLeft.setAttribute('aria-label', 'Resize step sequence');
-    splitLeft.tabIndex = 0;
-    splitLeft.dataset.resize = 'left';
-
-    const center = el('main', 'lx-practice-center lx-panel');
-    const topline = el('div', 'lx-step-topline');
-    topline.append(el('span', 'lx-step-position', steps.length ? 'Step ' + pad(1) + ' / ' + pad(steps.length) : 'Guided activity'));
-    const mobileLabel = el('label', 'lx-practice-mobile-steps-wrap', 'Step');
-    const mobileSelect = el('select', 'lx-practice-mobile-steps');
-    mobileSelect.setAttribute('aria-label', 'Choose activity step');
-    steps.forEach((step, index) => {
-      const option = el('option', '', pad(index + 1) + '. ' + (step.title || 'Step ' + (index + 1)));
-      option.value = String(index);
-      mobileSelect.append(option);
-    });
-    mobileSelect.addEventListener('change', () => goStep(root, Number(mobileSelect.value)));
-    mobileLabel.append(mobileSelect);
-    topline.append(mobileLabel);
-    center.append(topline);
-    center.append(el('h2', 'lx-step-heading', ''));
-    const media = el('div', 'lx-step-media');
-    center.append(media);
-    const caption = el('div', 'lx-step-caption');
-    center.append(caption);
+    const content = el('section','lx-workshop-content');
+    content.setAttribute('aria-label','Current step');
+    content.append(el('h2','lx-step-heading',''),el('div','lx-step-caption'),el('div','lx-practice-right'));
     if (data.progress && data.progress.available && state.nonce) {
-      const completion = el('button', 'lx-workshop-complete', 'Mark step as completed');
-      completion.type = 'button';
-      completion.addEventListener('click', () => completeStep(root, state));
-      const status = el('p', 'lx-workshop-progress-status');
-      status.setAttribute('role', 'status');
-      center.append(completion, status);
+      const completion = el('button','lx-workshop-complete','Mark step as completed');
+      completion.type = 'button'; completion.addEventListener('click',() => completeStep(root,state));
+      const status = el('p','lx-workshop-progress-status'); status.setAttribute('role','status');
+      content.append(completion,status);
     }
-
-    const splitRight = el('div', 'lx-splitter');
-    splitRight.setAttribute('role', 'separator');
-    splitRight.setAttribute('aria-orientation', 'vertical');
-    splitRight.setAttribute('aria-label', 'Resize instructions');
-    splitRight.tabIndex = 0;
-    splitRight.dataset.resize = 'right';
-
-    const right = el('aside', 'lx-practice-right lx-panel');
-    right.setAttribute('aria-label', 'Step instructions and checkpoint');
-
-    shell.append(left, splitLeft, center, splitRight, right);
-    const footer = el('footer', 'lx-navbar lx-practice-nav');
-    const prev = el('button', 'lx-practice-prev');
-    prev.type = 'button';
-    prev.append(el('span', '', '‹ Previous'));
-    prev.firstChild.setAttribute('aria-hidden', 'true');
-    prev.addEventListener('click', () => goStep(root, state.index - 1));
-    const navTitle = el('div', 'lx-practice-nav-title');
-    navTitle.append(el('span', 'lx-practice-nav-count', ''), document.createTextNode(' · '), el('span', 'lx-practice-nav-current', ''));
-    const next = el('button', 'lx-practice-next');
-    next.type = 'button';
-    next.append(document.createTextNode('Next '));
-    const arrow = el('span', '', '›');
-    arrow.setAttribute('aria-hidden', 'true');
-    next.append(arrow);
-    next.addEventListener('click', () => goStep(root, state.index + 1));
-    footer.append(prev, navTitle, next);
-    shell.append(footer);
+    shell.append(content);
+    const footer = el('footer','lx-navbar lx-practice-nav');
+    const prev = el('button','lx-practice-prev','‹ Previous'); prev.type = 'button';
+    prev.addEventListener('click',() => goStep(root,state.index - 1));
+    const navTitle = el('div','lx-practice-nav-title');
+    navTitle.append(el('span','lx-practice-nav-count',''),document.createTextNode(' · '),el('span','lx-practice-nav-current',''));
+    const next = el('button','lx-practice-next','Next ›'); next.type = 'button';
+    next.addEventListener('click',() => goStep(root,state.index + 1));
+    footer.append(prev, navTitle, next); shell.append(footer);
     return shell;
   }
 
   function paintStep(root, state) {
-    const shell = root.querySelector('.lx-practice-shell');
+    const shell = root.querySelector('.lx-workshop-shell');
     if (!shell) return;
     const data = state.data || {};
     const steps = Array.isArray(data.steps) ? data.steps : [];
     const total = steps.length;
-    const index = Math.max(0, Math.min(total - 1, state.index));
-    state.index = total ? index : 0;
-    const step = total ? steps[state.index] : { title: 'No steps available', instructions: '', checkpoint: '' };
-    const title = step.title || (total ? 'Step ' + (state.index + 1) : 'No steps available');
-    shell.querySelectorAll('.lx-practice-step').forEach((button, i) => {
+    state.index = total ? Math.max(0, Math.min(total - 1, state.index)) : 0;
+    const step = total ? steps[state.index] : {title:'No steps available'};
+    const title = step.title || 'Step ' + (state.index + 1);
+    shell.querySelectorAll('.lx-practice-step').forEach((button,i) => {
       const active = i === state.index;
-      button.classList.toggle('is-active', active);
-      if (active) button.setAttribute('aria-current', 'step');
-      else button.removeAttribute('aria-current');
+      button.classList.toggle('is-active',active);
+      if (active) {
+        button.setAttribute('aria-current','step');
+        const timeline = shell.querySelector('.lx-workshop-timeline');
+        if (timeline && timeline.scrollWidth > timeline.clientWidth && typeof timeline.scrollTo === 'function') {
+          timeline.scrollTo({left: Math.max(0, button.parentElement.offsetLeft - timeline.clientWidth / 2 + button.offsetWidth / 2), behavior:'auto'});
+        }
+      } else button.removeAttribute('aria-current');
     });
-    const count = shell.querySelector('.lx-step-count');
-    if (count) count.textContent = total ? 'Step ' + pad(state.index + 1) + ' / ' + pad(total) : 'No steps';
     const position = shell.querySelector('.lx-step-position');
-    if (position) position.textContent = total ? 'Step ' + pad(state.index + 1) + ' / ' + pad(total) : 'Guided activity';
-    const select = shell.querySelector('.lx-practice-mobile-steps');
-    if (select) select.value = String(state.index);
-    const heading = shell.querySelector('.lx-step-heading');
-    if (heading) heading.textContent = title;
+    if (position) position.textContent = total ? 'Step ' + pad(state.index + 1) + ' / ' + pad(total) : 'No steps';
+    shell.querySelector('.lx-step-heading').textContent = title;
     const media = shell.querySelector('.lx-step-media');
-    if (media) {
-      media.replaceChildren();
-      media.append(mediaNode(step));
-    }
+    media.replaceChildren(mediaNode(step));
     const caption = shell.querySelector('.lx-step-caption');
-    if (caption) {
-      caption.replaceChildren();
-      if (step.image || step.video) {
-        caption.append(el('span', '', stepKind(step)), document.createTextNode(' · ' + (data.title || '')));
-      }
+    caption.textContent = [stepKind(step),step.duration ? step.duration + ' min' : ''].filter(Boolean).join(' · ');
+    const body = shell.querySelector('.lx-practice-right'); body.replaceChildren();
+    if (step.instructions) {
+      const text = el('div','lx-step-instructions');
+      text.innerHTML = decodeHTML(step.instructions);
+      body.append(text);
     }
-    const right = shell.querySelector('.lx-practice-right');
-    if (right) {
-      right.replaceChildren();
-      [['learning_objective', 'Learning Objective'], ['safety_precautions', 'Safety Precautions']].forEach(([field, label]) => {
-        if (!data[field]) return;
-        const section = el('section', 'lx-practice-section');
-        section.append(el('h2', '', label), el('p', 'lx-practice-materials', data[field]));
-        right.append(section);
-      });
-      if (step.instructions) {
-        const section = el('section', 'lx-practice-section');
-        section.append(el('h2', '', 'Instructions'));
-        const body = el('div', 'lx-step-instructions');
-        body.innerHTML = decodeHTML(step.instructions);
-        section.append(body);
-        right.append(section);
-      }
-      if (data.materials) {
-        const section = el('section', 'lx-practice-section');
-        section.append(el('h2', '', 'Materials'));
-        section.append(el('p', 'lx-practice-materials', data.materials));
-        right.append(section);
-      }
-      if (data.evaluation_criteria) {
-        const section = el('section', 'lx-practice-section');
-        section.append(el('h2', '', 'Evaluation Criteria'), el('p', 'lx-practice-materials', data.evaluation_criteria));
-        right.append(section);
-      }
-      if (step.checkpoint) {
-        const callout = el('section', 'lx-checkpoint');
-        callout.append(el('h2', '', 'Before moving on'), el('p', '', step.checkpoint));
-        right.append(callout);
-      }
-      if (step.duration) {
-        const duration = el('p', 'lx-step-duration', 'Suggested time: ' + step.duration + ' min');
-        right.append(duration);
-      }
-      if (!right.childNodes.length) right.append(el('p', 'lx-practice-empty-step', 'Complete this step, then continue.'));
+    if (mediaChoice(step) === 'video' && step.image) {
+      const figure = el('figure','lx-workshop-reference');
+      const img = el('img',''); img.src = step.image; img.alt = step.image_alt || ''; img.loading = 'lazy';
+      figure.append(img); body.append(figure);
     }
-    const prev = shell.querySelector('.lx-practice-prev');
-    const next = shell.querySelector('.lx-practice-next');
-    if (prev) prev.disabled = state.index <= 0;
-    if (next) next.disabled = state.index >= total - 1;
-    const navCount = shell.querySelector('.lx-practice-nav-count');
-    const navCurrent = shell.querySelector('.lx-practice-nav-current');
-    if (navCount) navCount.textContent = total ? pad(state.index + 1) + ' / ' + pad(total) : '';
-    if (navCurrent) navCurrent.textContent = title;
-    paintProgress(root, state);
+    if (step.checkpoint) {
+      const callout = el('section','lx-checkpoint');
+      callout.append(el('h3','','Before moving on'),el('p','',step.checkpoint)); body.append(callout);
+    }
+    const prev = shell.querySelector('.lx-practice-prev'), next = shell.querySelector('.lx-practice-next');
+    prev.disabled = state.index <= 0; next.disabled = state.index >= total - 1;
+    shell.querySelector('.lx-practice-nav-count').textContent = total ? pad(state.index + 1) + ' / ' + pad(total) : '';
+    shell.querySelector('.lx-practice-nav-current').textContent = title;
+    paintProgress(root,state);
   }
 
   function paintProgress(root, state) {
@@ -348,19 +309,14 @@
     if (status) {
       status.replaceChildren();
       const label = done.size + ' of ' + total + ' steps completed';
-      const meter = el('progress', 'lx-workshop-meter');
-      meter.max = Math.max(1, total);
-      meter.value = done.size;
-      meter.setAttribute('aria-label', label);
-      status.append(el('span', '', label), meter);
+      status.append(el('span', '', label));
     }
     root.querySelectorAll('.lx-practice-step').forEach((button, index) => {
       const completed = done.has(index + 1);
       button.classList.toggle('is-completed', completed);
       const number = button.querySelector('.lx-step-number');
-      if (number) number.textContent = completed ? '✓' : pad(index + 1);
-      if (completed) button.setAttribute('aria-label', (data.steps[index].title || 'Step ' + (index + 1)) + ', completed');
-      else button.removeAttribute('aria-label');
+      if (number) number.textContent = completed ? '✓' : String(index + 1);
+      button.setAttribute('aria-label', 'Step ' + (index + 1) + ': ' + (data.steps[index].title || '') + (completed ? ', completed' : ''));
     });
     const button = root.querySelector('.lx-workshop-complete');
     if (button) {
@@ -411,7 +367,7 @@
     state.index = target;
     paintStep(root, state);
     if (push && state.currentId) {
-      try { history.pushState({ exercise: state.currentId, step: target + 1 }, '', practiceURL(state.pageURL, state.currentId, state, target)); } catch (err) { /* history remains usable */ }
+      try { history.pushState({ exercise: state.currentId, step: target + 1 }, '', practiceURL(state.pageURL, state.currentId, state, target, state.hasLibrary)); } catch (err) { /* history remains usable */ }
     }
     const workspace = root.querySelector('.lx-practice-workspace');
     if (workspace) workspace.scrollTop = 0;
@@ -425,9 +381,7 @@
     paintStep(root, state);
     const context = document.querySelector('[data-lx-workspace-header] .lx-workspace-context');
     if (context && state.data && state.data.title) context.textContent = state.data.title;
-    if (window.LexiconWorkspace && typeof window.LexiconWorkspace.initResizable === 'function') {
-      window.LexiconWorkspace.initResizable(workspace.querySelector('.lx-practice-shell'));
-    }
+
   }
 
   function showError(root, state, message) {
@@ -599,7 +553,10 @@
       else setLibraryVisible(root, true);
     }
     window.addEventListener('popstate', () => {
-      if (!state.hasLibrary) return;
+      if (!state.hasLibrary) {
+        if (state.data) goStep(root, Math.max(0, (Number(new URLSearchParams(window.location.search).get('step')) || 1) - 1), false);
+        return;
+      }
       const next = readContext(root);
       state.fromLesson = next.fromLesson;
       state.fromStep = next.fromStep;
@@ -629,7 +586,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { stepKind, videoSource, practiceURL, learnReturnURL, pad };
+    module.exports = { stepKind, videoSource, mediaChoice, practiceURL, learnReturnURL, pad };
   }
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

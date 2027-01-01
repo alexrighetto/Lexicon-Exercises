@@ -112,120 +112,63 @@
     }
 }
 
-/* Guided Practice workspace. Scoped to the Practice shortcode and single exercise pages. */
-.lx-exercises .lx-practice-library[hidden],
-.lx-exercises .lx-practice-workspace[hidden],
+/* Workshop player — one media stage and a numbered sequence of activity steps. */
 .lx-practice-app [hidden]{display:none!important}
-.lx-practice-app .lx-practice-workspace{display:flex;flex-direction:column;width:100%;height:calc(100dvh - 64px);min-height:560px;overflow:hidden;background:var(--lx-color-reader-bg);color:var(--lx-color-reader-ink);font-family:var(--lx-font-body);border-radius:var(--lx-radius-panel)}
-.lx-practice-embedded .lx-practice-workspace{height:min(78vh,760px);min-height:560px}
-.lx-practice-app .lx-practice-shell{display:grid;grid-template-columns:var(--lx-left-w,330px) 12px minmax(0,1fr) 12px var(--lx-right-w,370px);flex:1;min-height:0;padding:14px;overflow:hidden}
-.lx-practice-app .lx-panel{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;background:var(--lx-color-reader-panel);border:1px solid var(--lx-color-reader-border);border-radius:var(--lx-radius-panel);padding:var(--lx-space-5);color:var(--lx-color-reader-ink);box-shadow:0 6px 22px color-mix(in srgb,var(--lx-color-ink) 7%,transparent)}
-.lx-practice-app .lx-splitter{display:flex;align-items:stretch;justify-content:center;cursor:col-resize;touch-action:none;outline:none}
-.lx-practice-app .lx-splitter::before{content:"";width:2px;border-radius:2px;background:var(--lx-color-reader-border);margin:18px 0;transition:background .15s ease}
-.lx-practice-app .lx-splitter:hover::before,.lx-practice-app .lx-splitter:focus-visible::before,.lx-practice-app .lx-splitter.is-dragging::before{background:var(--lx-color-accent)}
-.lx-practice-app .lx-practice-back{display:inline-block;margin:0 0 var(--lx-space-4);color:var(--lx-color-link);font-size:var(--lx-font-size-ui);font-weight:600;text-decoration:none}
+.lx-practice-app .lx-practice-workspace{width:100%;min-width:0;background:var(--lx-color-reader-bg,var(--lx-color-surface));color:var(--lx-color-reader-ink,var(--lx-color-ink));font-family:var(--lx-font-body);padding:clamp(12px,3vw,40px) 0}
+.lx-practice-app .lx-workshop-shell{width:min(100%,1080px);padding:0 clamp(12px,2.5vw,24px);margin:0 auto;box-sizing:border-box;min-width:0}
+.lx-practice-app .lx-workshop-header{margin-bottom:var(--lx-space-4,16px)}
+.lx-practice-app .lx-practice-back{display:inline-block;margin-bottom:var(--lx-space-2,8px);color:var(--lx-color-link);text-decoration:none;font-weight:600;font-size:var(--lx-font-size-ui)}
 .lx-practice-app .lx-practice-back:hover,.lx-practice-app .lx-practice-back:focus-visible{text-decoration:underline}
-.lx-practice-app .lx-practice-title{margin:0 0 var(--lx-space-2);font-family:var(--lx-font-heading);font-size:clamp(1.5rem,2.4vw,2rem);line-height:1.15;color:var(--lx-color-reader-ink);letter-spacing:-.01em;overflow-wrap:anywhere}
-.lx-practice-app .lx-practice-meta{margin:0 0 var(--lx-space-4);color:var(--lx-color-reader-muted);font-size:var(--lx-font-size-ui)}
-.lx-practice-app .lx-practice-steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
-.lx-practice-app .lx-practice-step{display:flex;align-items:flex-start;gap:var(--lx-space-3);width:100%;min-height:58px;padding:var(--lx-space-3);border:0;border-left:3px solid transparent;border-radius:var(--lx-radius-control);background:transparent;color:var(--lx-color-reader-ink);text-align:left;font:inherit;cursor:pointer}
-.lx-practice-app .lx-practice-step:hover{background:color-mix(in srgb,var(--lx-color-accent) 7%,transparent)}
-.lx-practice-app .lx-practice-step.is-active{background:color-mix(in srgb,var(--lx-color-accent) 12%,var(--lx-color-reader-panel));border-left-color:var(--lx-color-accent)}
-.lx-practice-app .lx-step-number{flex:none;min-width:24px;font-family:var(--lx-font-mono);font-size:var(--lx-font-size-meta);color:var(--lx-color-reader-muted);padding-top:2px}
-.lx-practice-app .lx-practice-step.is-active .lx-step-number{color:var(--lx-color-accent);font-weight:700}
-.lx-practice-app .lx-step-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
-.lx-practice-app .lx-step-title{font-size:var(--lx-font-size-ui);font-weight:650;line-height:1.3;overflow-wrap:anywhere}
-.lx-practice-app .lx-step-kind{font-size:var(--lx-font-size-meta);color:var(--lx-color-reader-muted);line-height:1.3}
-.lx-practice-app .lx-panel-foot{margin-top:var(--lx-space-4);padding-top:var(--lx-space-3);border-top:1px solid var(--lx-color-reader-border);color:var(--lx-color-reader-muted);font-family:var(--lx-font-mono);font-size:var(--lx-font-size-meta)}
-.lx-practice-app .lx-practice-center{display:flex;flex-direction:column}
-.lx-practice-app .lx-step-topline{display:flex;align-items:center;justify-content:space-between;gap:var(--lx-space-3);margin:0 0 var(--lx-space-2);color:var(--lx-color-reader-muted);font-family:var(--lx-font-mono);font-size:var(--lx-font-size-meta);letter-spacing:.05em;text-transform:uppercase}
-.lx-practice-app .lx-practice-mobile-steps-wrap{display:none;align-items:center;gap:var(--lx-space-2);text-transform:none;letter-spacing:0}
-.lx-practice-app .lx-practice-mobile-steps{max-width:190px;min-height:38px;padding:4px 8px;border:1px solid var(--lx-color-reader-border);border-radius:var(--lx-radius-control);background:var(--lx-color-reader-panel);color:var(--lx-color-reader-ink);font:inherit;font-size:16px}
-.lx-practice-app .lx-step-heading{margin:0 0 var(--lx-space-4);font-family:var(--lx-font-heading);font-size:clamp(1.6rem,2.7vw,2.25rem);line-height:1.12;font-weight:600;color:var(--lx-color-reader-ink);letter-spacing:-.01em;overflow-wrap:anywhere}
-.lx-practice-app .lx-step-media{display:flex;flex-direction:column;gap:var(--lx-space-3);min-width:0}
-.lx-practice-app .lx-step-video{display:block;width:100%;max-width:100%;max-height:54vh;border:0;border-radius:var(--lx-radius-panel);background:var(--lx-color-ink);object-fit:contain}
-.lx-practice-app .lx-step-embed{aspect-ratio:16/9;height:auto;min-height:260px}
-.lx-practice-app .lx-step-figure{margin:0;min-width:0}
-.lx-practice-app .lx-step-image{display:block;width:100%;max-width:100%;max-height:54vh;height:auto;object-fit:contain;margin:0 auto;border:1px solid var(--lx-color-reader-border);border-radius:var(--lx-radius-panel);background:var(--lx-color-reader-panel)}
-.lx-practice-app .lx-step-video-link{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:var(--lx-space-3) var(--lx-space-4);border:1px solid var(--lx-color-accent);border-radius:var(--lx-radius-control);background:var(--lx-color-accent);color:var(--lx-color-paper);font-weight:600;text-decoration:none}
-.lx-practice-app .lx-step-text{padding:var(--lx-space-5);border:1px solid var(--lx-color-reader-border);border-radius:var(--lx-radius-panel);background:var(--lx-color-reader-bg);font-size:1.05rem;line-height:1.6}
-.lx-practice-app .lx-step-text > :first-child{margin-top:0}.lx-practice-app .lx-step-text > :last-child{margin-bottom:0}
-.lx-practice-app .lx-step-caption{display:flex;justify-content:space-between;gap:var(--lx-space-3);margin-top:var(--lx-space-3);color:var(--lx-color-reader-muted);font-size:var(--lx-font-size-meta)}
-.lx-practice-app .lx-practice-section{margin:0 0 var(--lx-space-5);padding:0 0 var(--lx-space-5);border-bottom:1px solid var(--lx-color-reader-border)}
-.lx-practice-app .lx-practice-section:last-child{border-bottom:0;margin-bottom:0;padding-bottom:0}
-.lx-practice-app .lx-practice-section h2,.lx-practice-app .lx-checkpoint h2{margin:0 0 var(--lx-space-3);font-family:var(--lx-font-heading);font-size:clamp(1.35rem,2vw,1.75rem);line-height:1.2;color:var(--lx-color-reader-ink)}
-.lx-practice-app .lx-step-instructions{font-size:var(--lx-font-size-ui);line-height:1.6;overflow-wrap:anywhere}
-.lx-practice-app .lx-step-instructions > :first-child{margin-top:0}.lx-practice-app .lx-step-instructions > :last-child{margin-bottom:0}
-.lx-practice-app .lx-practice-materials{margin:0;white-space:pre-line;font-size:var(--lx-font-size-ui);line-height:1.55;color:var(--lx-color-reader-ink)}
-.lx-practice-app .lx-checkpoint{margin-top:var(--lx-space-4);padding:var(--lx-space-4);border-radius:var(--lx-radius-control);background:color-mix(in srgb,var(--lx-color-accent) 12%,var(--lx-color-reader-panel));border:1px solid color-mix(in srgb,var(--lx-color-accent) 22%,var(--lx-color-reader-border))}
-.lx-practice-app .lx-checkpoint h2{font-size:1.2rem;color:var(--lx-color-editorial)}
-.lx-practice-app .lx-checkpoint p{margin:0;font-size:var(--lx-font-size-ui);line-height:1.5}
-.lx-practice-app .lx-step-duration{margin:var(--lx-space-3) 0 0;color:var(--lx-color-reader-muted);font-size:var(--lx-font-size-meta)}
-.lx-practice-app .lx-practice-empty-step,.lx-practice-app .lx-practice-loading{margin:0;color:var(--lx-color-reader-muted)}
-.lx-practice-app .lx-practice-error{display:flex;flex-direction:column;align-items:flex-start;gap:var(--lx-space-3);padding:var(--lx-space-5);margin:auto;max-width:560px;background:var(--lx-color-reader-panel);border:1px solid var(--lx-color-reader-border);border-radius:var(--lx-radius-panel)}
-.lx-practice-app .lx-practice-error h1{margin:0;font-family:var(--lx-font-heading);font-size:1.5rem;color:var(--lx-color-reader-ink)}
-.lx-practice-app .lx-practice-error-actions{display:flex;flex-wrap:wrap;gap:var(--lx-space-3);align-items:center}
-.lx-practice-app .lx-practice-retry{min-height:40px;padding:var(--lx-space-2) var(--lx-space-4);border:1px solid var(--lx-color-accent);border-radius:var(--lx-radius-control);background:var(--lx-color-accent);color:var(--lx-color-paper);font:inherit;font-weight:600;cursor:pointer}
-.lx-practice-app .lx-navbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--lx-space-3);padding:10px max(16px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));flex:none;background:var(--lx-color-editorial);color:var(--lx-color-paper)}
-.lx-practice-app .lx-practice-nav button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 14px;border:1px solid color-mix(in srgb,var(--lx-color-paper) 28%,transparent);border-radius:var(--lx-radius-control);background:transparent;color:var(--lx-color-paper);font:inherit;font-size:var(--lx-font-size-ui);font-weight:600;cursor:pointer;box-shadow:none;text-transform:none}
-.lx-practice-app .lx-practice-prev{justify-self:start}
-.lx-practice-app .lx-practice-next{justify-self:end}
+.lx-practice-app .lx-practice-title{font-family:var(--lx-font-heading);font-size:clamp(1.6rem,3.1vw,2.5rem);font-weight:600;line-height:1.16;letter-spacing:-.015em;overflow-wrap:anywhere;margin:.1em 0 .35em}
+.lx-practice-app .lx-practice-meta,.lx-practice-app .lx-workshop-description,.lx-practice-app .lx-workshop-related{margin:.4em 0;color:var(--lx-color-reader-muted,var(--lx-color-muted));font-size:var(--lx-font-size-ui);overflow-wrap:anywhere}
+.lx-practice-app .lx-workshop-overview{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin:.8rem 0}
+.lx-practice-app .lx-workshop-details{border:1px solid var(--lx-color-reader-border,var(--lx-color-border));border-radius:var(--lx-radius-control,6px);padding:.6rem .8rem;min-width:0;background:var(--lx-color-reader-panel,var(--lx-color-paper));font-size:var(--lx-font-size-ui)}
+.lx-practice-app .lx-workshop-details[open]{flex:1 1 100%}
+.lx-practice-app .lx-workshop-details summary{cursor:pointer;font-weight:600}
+.lx-practice-app .lx-workshop-details p{margin:.6rem 0 0;white-space:pre-line;overflow-wrap:anywhere}
+.lx-practice-app .lx-workshop-player{border:1px solid var(--lx-color-reader-border,var(--lx-color-border));border-radius:var(--lx-radius-panel,12px);overflow:hidden;background:var(--lx-color-editorial,#262626);color:var(--lx-color-paper,#fff);box-shadow:0 5px 20px color-mix(in srgb,var(--lx-color-ink) 12%,transparent);min-width:0}
+.lx-practice-app .lx-step-media{position:relative;display:block;width:100%;aspect-ratio:16/9;background:#242424;isolation:isolate;overflow:hidden}
+.lx-practice-app .lx-step-media>.lx-step-image,.lx-practice-app .lx-step-media>.lx-step-video,.lx-practice-app .lx-workshop-placeholder{position:absolute;inset:0;width:100%;height:100%;display:block;margin:0;max-width:none;max-height:none;border:0;object-fit:contain}
+.lx-practice-app .lx-workshop-placeholder{background:#d9d0bf url("workshop-placeholder.jpg") center/cover no-repeat}
+.lx-practice-app .lx-step-video-link{position:absolute;bottom:1rem;left:50%;transform:translateX(-50%);max-width:calc(100% - 2rem);padding:.7rem 1rem;background:var(--lx-color-editorial,#262626);color:var(--lx-color-paper,#fff);border-radius:var(--lx-radius-control,6px);text-align:center;text-decoration:none;font-weight:600;z-index:1}
+.lx-practice-app .lx-workshop-controls{padding:12px clamp(12px,3vw,28px) 16px;background:var(--lx-color-editorial,#262626);color:var(--lx-color-paper,#fff)}
+.lx-practice-app .lx-workshop-control-line{display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:var(--lx-font-mono);font-size:var(--lx-font-size-meta,.78rem);margin:0 0 8px}
+.lx-practice-app .lx-workshop-fullscreen{border:1px solid color-mix(in srgb,var(--lx-color-paper,#fff) 45%,transparent);border-radius:var(--lx-radius-control,6px);color:inherit;background:transparent;font:inherit;padding:.35rem .6rem;cursor:pointer}
+.lx-practice-app .lx-workshop-timeline{list-style:none;display:flex;align-items:center;overflow-x:auto;overflow-y:hidden;margin:0;padding:4px 0 8px;scrollbar-width:thin;overscroll-behavior-x:contain}
+.lx-practice-app .lx-workshop-marker{position:relative;display:flex;justify-content:center;align-items:center;flex:1 0 44px;min-width:44px;margin:0;padding:0}
+.lx-practice-app .lx-workshop-marker:not(:last-child)::after{content:"";position:absolute;left:50%;width:100%;height:2px;top:50%;transform:translateY(-50%);background:color-mix(in srgb,var(--lx-color-paper,#fff) 38%,transparent);pointer-events:none}
+.lx-practice-app .lx-workshop-marker:has(.lx-practice-step.is-completed)::after{background:var(--lx-color-accent,#b19a73)}
+.lx-practice-app .lx-practice-step{display:grid;place-items:center;position:relative;z-index:1;flex:none;width:36px;height:36px;min-width:36px;padding:0;border:2px solid color-mix(in srgb,var(--lx-color-paper,#fff) 60%,transparent);border-radius:50%;background:var(--lx-color-editorial,#262626);color:var(--lx-color-paper,#fff);font-family:var(--lx-font-mono);font-size:.875rem;line-height:1;font-weight:600;text-decoration:none;cursor:pointer}
+.lx-practice-app .lx-practice-step.is-completed{background:var(--lx-color-accent,#b19a73);border-color:var(--lx-color-accent,#b19a73);color:var(--lx-color-paper,#fff)}
+.lx-practice-app .lx-practice-step.is-active{background:var(--lx-color-paper,#fff);border-color:var(--lx-color-paper,#fff);color:var(--lx-color-editorial,#262626);box-shadow:0 0 0 3px var(--lx-color-accent,#b19a73)}
+.lx-practice-app .lx-practice-step:hover,.lx-practice-app .lx-practice-step:focus-visible,.lx-practice-app .lx-workshop-fullscreen:focus-visible{outline:2px solid var(--lx-color-paper,#fff);outline-offset:3px}
+.lx-practice-app .lx-workshop-progress{font-size:var(--lx-font-size-meta,.78rem);text-align:center}
+.lx-practice-app .lx-workshop-progress:empty{display:none}
+.lx-practice-app .lx-workshop-content{min-width:0;padding:clamp(16px,3vw,28px) 0;color:var(--lx-color-reader-ink,var(--lx-color-ink))}
+.lx-practice-app .lx-step-heading{font-family:var(--lx-font-heading);font-size:clamp(1.45rem,2.8vw,2.2rem);line-height:1.15;margin:0 0 .35em;overflow-wrap:anywhere}
+.lx-practice-app .lx-step-caption{margin:0 0 1rem;font-size:var(--lx-font-size-meta,.8rem);color:var(--lx-color-reader-muted,var(--lx-color-muted))}
+.lx-practice-app .lx-step-instructions{font-size:clamp(1rem,1.5vw,1.1rem);line-height:1.65;overflow-wrap:anywhere}
+.lx-practice-app .lx-step-instructions>:first-child{margin-top:0}.lx-practice-app .lx-step-instructions>:last-child{margin-bottom:0}
+.lx-practice-app .lx-workshop-reference{margin:1rem 0;max-width:640px}.lx-practice-app .lx-workshop-reference img{max-width:100%;height:auto}
+.lx-practice-app .lx-checkpoint{margin-top:1.2rem;padding:1rem;border-radius:var(--lx-radius-control,6px);border:1px solid var(--lx-color-reader-border,var(--lx-color-border));background:color-mix(in srgb,var(--lx-color-accent) 9%,var(--lx-color-paper))}
+.lx-practice-app .lx-checkpoint h3{font-family:var(--lx-font-heading);font-size:1.15rem;margin:0 0 .4em}.lx-practice-app .lx-checkpoint p{margin:0;overflow-wrap:anywhere}
+.lx-practice-app .lx-workshop-complete{margin-top:1rem;border:1px solid var(--lx-color-accent);background:transparent;color:inherit;font:inherit;border-radius:var(--lx-radius-control,6px);padding:.65rem 1rem;cursor:pointer}
+.lx-practice-app .lx-workshop-complete:disabled{opacity:.65;cursor:default}.lx-practice-app .lx-workshop-progress-status{font-size:.8rem}
+.lx-practice-app .lx-practice-nav{position:sticky;bottom:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 12px max(10px,env(safe-area-inset-bottom));z-index:6;background:var(--lx-color-reader-panel,var(--lx-color-paper));color:var(--lx-color-ink);border-top:1px solid var(--lx-color-reader-border,var(--lx-color-border));border-radius:0 0 var(--lx-radius-panel,12px) var(--lx-radius-panel,12px)}
+.lx-practice-app .lx-practice-nav button,.lx-practice-app .lx-practice-nav a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;border:1px solid var(--lx-color-border);border-radius:var(--lx-radius-control,6px);background:transparent;color:inherit;text-decoration:none;font:inherit;font-size:var(--lx-font-size-ui);font-weight:600;cursor:pointer}
 .lx-practice-app .lx-practice-nav .lx-practice-next:not(:disabled){background:var(--lx-color-accent);border-color:var(--lx-color-accent);color:var(--lx-color-paper)}
-.lx-practice-app .lx-practice-nav button:hover:not(:disabled){filter:brightness(1.1)}
-.lx-practice-app .lx-practice-nav button:disabled{opacity:.42;cursor:default}
-.lx-practice-app .lx-practice-nav-title{min-width:0;text-align:center;font-size:var(--lx-font-size-meta);color:color-mix(in srgb,var(--lx-color-paper) 82%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lx-practice-app .lx-practice-nav-count{font-family:var(--lx-font-mono);letter-spacing:.06em}
-.lx-practice-app .lx-practice-nav-current{font-weight:600}
-@media (max-width: 960px){
-  .lx-practice-app .lx-practice-shell{grid-template-columns:var(--lx-left-w,280px) 10px minmax(0,1fr) 10px var(--lx-right-w,300px);padding:10px}
-  .lx-practice-app .lx-panel{padding:var(--lx-space-4)}
-}
-@media (max-width: 820px){
-  .lx-practice-app .lx-practice-workspace{height:calc(100dvh - 56px);min-height:480px;border-radius:0}
-  .lx-practice-embedded .lx-practice-workspace{height:auto;min-height:0}
-  .lx-practice-app .lx-practice-shell{display:flex;flex-direction:column;gap:10px;padding:10px;overflow:auto;overscroll-behavior:contain;max-width:100%;overflow-x:hidden}
-  .lx-practice-app .lx-practice-left,.lx-practice-app .lx-splitter{display:none}
-  .lx-practice-app .lx-practice-center{order:1;overflow:visible;flex:none}
-  .lx-practice-app .lx-practice-right{order:2;overflow:visible;flex:none}
-  .lx-practice-app .lx-practice-mobile-steps-wrap{display:flex}
-  .lx-practice-app .lx-step-heading{font-size:1.65rem}
-  .lx-practice-app .lx-step-video,.lx-practice-app .lx-step-image{max-height:46vh}
-  .lx-practice-app .lx-practice-nav{position:sticky;bottom:0;z-index:5;padding:8px 10px max(8px,env(safe-area-inset-bottom))}
-  .lx-practice-app .lx-practice-nav button{padding:8px 10px;font-size:12px}
-  .lx-practice-app .lx-practice-nav-title{font-size:10px}
+.lx-practice-app .lx-practice-nav button:disabled{opacity:.45;cursor:default}
+.lx-practice-app .lx-practice-nav-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font-size:var(--lx-font-size-meta,.8rem)}
+.lx-practice-app .lx-workshop-player:fullscreen{display:flex;flex-direction:column;justify-content:center;background:#242424;border:0;border-radius:0}
+.lx-practice-app .lx-workshop-player:fullscreen .lx-step-media{flex:1;min-height:0;aspect-ratio:auto}
+.lx-practice-app .lx-practice-loading,.lx-practice-app .lx-practice-error{max-width:560px;margin:2rem auto;padding:1.25rem;color:var(--lx-color-reader-ink,var(--lx-color-ink));background:var(--lx-color-reader-panel,var(--lx-color-paper));border:1px solid var(--lx-color-border);border-radius:var(--lx-radius-panel,12px)}
+.lx-practice-app .lx-practice-error-actions{display:flex;gap:12px;flex-wrap:wrap}
+@media(max-width:600px){
+  .lx-practice-app .lx-workshop-shell{padding:0 10px}
+  .lx-practice-app .lx-workshop-controls{padding:10px 9px 12px}
+  .lx-practice-app .lx-practice-step{width:33px;height:33px;min-width:33px}
+  .lx-practice-app .lx-workshop-marker{flex-basis:42px;min-width:42px}
+  .lx-practice-app .lx-practice-nav{gap:8px;padding-inline:6px}
+  .lx-practice-app .lx-practice-nav button,.lx-practice-app .lx-practice-nav a{padding:8px;font-size:.8rem}
   .lx-practice-app .lx-practice-nav-current{display:none}
 }
-
-/* Mobile Practice: visible step sequence, prominent media and persistent navigation. */
-@media (max-width: 820px){
-  .lx-practice-app .lx-practice-workspace{max-width:100%;overflow:hidden}
-  .lx-practice-app .lx-practice-shell{padding:8px;gap:8px;overflow-y:auto;overflow-x:hidden;max-width:100%}
-  .lx-practice-app .lx-practice-left{display:flex;order:0;flex:none;overflow:visible;max-width:100%;padding:var(--lx-space-3)}
-  .lx-practice-app .lx-practice-left .lx-practice-back{margin-bottom:4px;font-size:12px}
-  .lx-practice-app .lx-practice-left .lx-practice-title{font-size:1.25rem;margin-bottom:2px}
-  .lx-practice-app .lx-practice-left .lx-practice-meta{margin-bottom:8px;font-size:11px}
-  .lx-practice-app .lx-practice-steps{flex-direction:row;overflow-x:auto;gap:6px;padding-bottom:2px;max-width:100%;scrollbar-width:thin}
-  .lx-practice-app .lx-practice-steps li{flex:0 0 min(72vw,230px);min-width:0}
-  .lx-practice-app .lx-practice-step{width:100%;min-width:0;min-height:48px;padding:8px}
-  .lx-practice-app .lx-practice-left .lx-panel-foot{display:none}
-  .lx-practice-app .lx-practice-mobile-steps-wrap{display:none}
-  .lx-practice-app .lx-practice-center,.lx-practice-app .lx-practice-right{flex:none;overflow:visible;max-width:100%;min-width:0;padding:var(--lx-space-4)}
-  .lx-practice-app .lx-step-heading{font-size:1.6rem;margin-bottom:var(--lx-space-3)}
-  .lx-practice-app .lx-step-video,.lx-practice-app .lx-step-image{max-height:44vh;max-width:100%}
-  .lx-practice-app .lx-step-embed{min-height:190px}
-  .lx-practice-app .lx-step-instructions,.lx-practice-app .lx-practice-materials,.lx-practice-app .lx-checkpoint p{overflow-wrap:anywhere}
-  .lx-practice-app .lx-practice-nav{position:sticky;bottom:0;z-index:6;padding:8px 8px max(8px,env(safe-area-inset-bottom))}
-  .lx-practice-app .lx-practice-nav button{max-width:38%;min-height:42px;padding:8px 8px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .lx-practice-app .lx-practice-nav-title{font-size:10px}
-  .lx-practice-app .lx-practice-nav-current{display:none}
-  .lx-practice-embedded .lx-practice-workspace{height:auto;min-height:0}
-}
-
-/* Workshop uses the existing Practice shell and Core design tokens. */
-.lx-exercises .lx-icon{width:1em;height:1em;vertical-align:-.125em;margin-inline-end:.3em}
-.lx-exercises .lx-workshop-progress{display:grid;gap:.35rem;padding:.7rem;font-size:.8rem}
-.lx-exercises .lx-workshop-meter{width:100%;accent-color:var(--lx-color-accent)}
-.lx-exercises .lx-workshop-complete{border:1px solid var(--lx-color-accent);background:transparent;color:inherit;font:inherit;border-radius:.35rem;padding:.65rem 1rem;align-self:start;cursor:pointer}
-.lx-exercises .lx-workshop-complete:disabled{opacity:.65;cursor:default}
-.lx-exercises .lx-workshop-progress-status{font-size:.8rem;min-height:1em}
-.lx-exercises .lx-practice-step.is-completed .lx-step-number{font-weight:700;color:var(--lx-color-accent)}

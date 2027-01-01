@@ -3,7 +3,7 @@
  * Plugin Name: Lexicon Workshop
  * Plugin URI: https://github.com/alexrighetto/Lexicon-Exercises
  * Description: Practical learning activities linked to Lexicon terms.
- * Version: 1.4.1
+ * Version: 1.5.0
  * Requires at least: 6.2
  * Requires PHP: 7.4
  * Lexicon-Core-Min: 0.5.0
@@ -15,7 +15,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-if ( ! defined( 'LEN_VERSION' ) ) { define( 'LEN_VERSION', '1.4.1' ); }
+if ( ! defined( 'LEN_VERSION' ) ) { define( 'LEN_VERSION', '1.5.0' ); }
 if ( ! defined( 'LEN_FILE' ) ) { define( 'LEN_FILE', __FILE__ ); }
 if ( ! defined( 'LEN_DIR' ) ) { define( 'LEN_DIR', __DIR__ . '/' ); }
 
