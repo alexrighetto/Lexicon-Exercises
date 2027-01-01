@@ -2,9 +2,17 @@
 
 Practical art exercises linked to Lexicon art terms.
 
-Version **1.5.0**. Repository: https://github.com/alexrighetto/Lexicon-Exercises
+Version **1.6.0**. Repository: https://github.com/alexrighetto/Lexicon-Exercises
 
-## 1.5.0 — Sequential Workshop player
+## 1.6.0 — Shared media components and responsive Workshop
+
+- Upgrade Core to 0.13.0 first for full styling. The player and preview cards use the opt-in shared media component kit; older Core retains semantic links and instruction markup.
+- Left-aligned desktop screen, 70/30 layout with an unassigned right column, compact neutral numbered sequence and fullscreen control; title, metadata, materials, safety and related terms follow the media.
+- Decorative gradient/title initial replaces the generic fallback photograph, exclusively on Workshop surfaces. Missing or unreadable cards have the same media proportions. Lemma lists remain unchanged.
+- Explorer groups activities by the first actual activity type (one card per activity), with a desktop grid, mobile horizontal rails and image-overlay cards, and compact native controls.
+- No ACF, REST, progress, permissions, taxonomy or URL changes. Full live WordPress visual verification remains a release gate.
+
+## 1.5.0 — Sequential Workshop player (historical)
 
 - Replaces the three-panel layout with a responsive 16:9 media player, circular numbered step timeline, explicit completion checkmarks, previous/next and optional fullscreen.
 - Video takes priority in the media stage; images use the same stage, and text-only or unavailable media uses a bundled neutral studio photograph. A second reference image stays below video. Instructions are always outside the media stage.

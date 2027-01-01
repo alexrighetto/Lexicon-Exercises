@@ -96,8 +96,13 @@
     return 'placeholder';
   }
 
-  function placeholderNode() {
-    const backdrop = el('div', 'lx-workshop-placeholder');
+  function mediaInitial(title) {
+    const match = String(title || '').match(/[\p{L}\p{N}]/u);
+    return match ? match[0].toUpperCase() : '•';
+  }
+
+  function placeholderNode(title) {
+    const backdrop = el('div', 'lx-media-placeholder', mediaInitial(title));
     backdrop.setAttribute('aria-hidden', 'true');
     return backdrop;
   }
@@ -117,7 +122,7 @@
         player.addEventListener('error', () => {
           const link = el('a', 'lx-step-video-link', 'Open video demonstration ↗');
           link.href = video.src; link.target = '_blank'; link.rel = 'noopener';
-          player.replaceWith(placeholderNode(), link);
+          player.replaceWith(placeholderNode(step.title), link);
         }, { once: true });
         box.append(player);
       } else {
@@ -135,10 +140,10 @@
       img.alt = step.image_alt || '';
       img.loading = 'eager';
       img.decoding = 'async';
-      img.addEventListener('error', () => img.replaceWith(placeholderNode()), { once: true });
+      img.addEventListener('error', () => img.replaceWith(placeholderNode(step.title)), { once: true });
       box.append(img);
     } else {
-      box.append(placeholderNode());
+      box.append(placeholderNode(step.title));
     }
     if (video && video.type === 'link') {
       const link = el('a', 'lx-step-video-link', 'Watch video demonstration ↗');
@@ -166,14 +171,18 @@
         event.preventDefault(); closeWorkspace(root, true);
       });
     }
-    header.append(back, el('h1', 'lx-practice-title', data.title || 'Guided activity'));
+    const layout = el('div', 'lx-media-layout');
+    const main = el('div', 'lx-media-layout__main');
+    layout.append(main);
+    shell.append(back, layout);
+    header.append(el('h1', 'lx-practice-title', data.title || 'Guided activity'));
     const meta = [data.estimated_duration, data.difficulty, steps.length ? steps.length + ' ' + (steps.length === 1 ? 'step' : 'steps') : ''].filter(Boolean);
     if (meta.length) header.append(el('p', 'lx-practice-meta', meta.join(' · ')));
     if (data.short_description) header.append(el('p', 'lx-workshop-description', data.short_description));
-    const overview = el('div', 'lx-workshop-overview');
+    const overview = el('div', 'lx-workshop-overview lx-disclosures');
     [['safety_precautions','Safety precautions'], ['materials','Materials'], ['learning_objective','Learning objective'], ['evaluation_criteria','Evaluation criteria']].forEach(([field,label]) => {
       if (!data[field]) return;
-      const details = el('details', 'lx-workshop-details');
+      const details = el('details', 'lx-workshop-details lx-disclosure');
       if (field === 'safety_precautions') details.open = true;
       details.append(el('summary', '', label), el('p','lx-practice-materials',data[field]));
       overview.append(details);
@@ -189,32 +198,16 @@
       });
       header.append(related);
     }
-    shell.append(header);
-
-    const player = el('section', 'lx-workshop-player');
+    const player = el('section', 'lx-workshop-player lx-media-player');
     player.setAttribute('aria-label','Workshop player');
-    player.append(el('div', 'lx-step-media'));
-    const controls = el('div','lx-workshop-controls');
-    const topline = el('div','lx-workshop-control-line');
-    topline.append(el('span','lx-step-position',steps.length ? 'Step ' + pad(1) + ' / ' + pad(steps.length) : 'No steps'));
-    if (typeof player.requestFullscreen === 'function' && document.fullscreenEnabled) {
-      const fullscreen = el('button','lx-workshop-fullscreen','Fullscreen');
-      fullscreen.type = 'button';
-      fullscreen.addEventListener('click', async () => {
-        try {
-          if (document.fullscreenElement === player) await document.exitFullscreen();
-          else await player.requestFullscreen();
-          fullscreen.textContent = document.fullscreenElement === player ? 'Exit fullscreen' : 'Fullscreen';
-        } catch (err) { /* native playback remains available */ }
-      });
-      topline.append(fullscreen);
-    }
-    controls.append(topline);
-    const timeline = el('ol','lx-workshop-timeline lx-practice-steps');
+    player.append(el('div', 'lx-step-media lx-media-stage'));
+    const controls = el('div','lx-workshop-controls lx-step-nav');
+    controls.append(el('span','lx-step-position lx-step-nav__position',steps.length ? 'Step ' + pad(1) + ' / ' + pad(steps.length) : 'No steps'));
+    const timeline = el('ol','lx-workshop-timeline lx-practice-steps lx-step-nav__track');
     timeline.setAttribute('aria-label','Activity steps');
     steps.forEach((step,index) => {
-      const item = el('li','lx-workshop-marker');
-      const button = el('button','lx-practice-step');
+      const item = el('li','lx-workshop-marker lx-step-nav__item');
+      const button = el('button','lx-practice-step lx-step-nav__marker');
       button.type = 'button';
       button.dataset.stepIndex = String(index);
       button.title = step.title || 'Step ' + (index + 1);
@@ -224,10 +217,29 @@
       item.append(button); timeline.append(item);
     });
     controls.append(timeline);
-    const progress = el('div','lx-workshop-progress');
+    if (typeof player.requestFullscreen === 'function' && document.fullscreenEnabled) {
+      const fullscreen = el('button','lx-workshop-fullscreen lx-step-nav__action','⛶');
+      fullscreen.type = 'button';
+      function syncFullscreen() {
+        const label = document.fullscreenElement === player ? 'Exit fullscreen' : 'Fullscreen';
+        fullscreen.setAttribute('aria-label', label);
+        fullscreen.title = label;
+        fullscreen.textContent = document.fullscreenElement === player ? '↙' : '⛶';
+      }
+      syncFullscreen();
+      player.addEventListener('fullscreenchange', syncFullscreen);
+      fullscreen.addEventListener('click', async () => {
+        try {
+          if (document.fullscreenElement === player) await document.exitFullscreen();
+          else await player.requestFullscreen();
+        } catch (err) { /* native playback remains available */ }
+      });
+      controls.append(fullscreen);
+    }
+    const progress = el('div','lx-workshop-progress lx-media-sr-only');
     progress.setAttribute('aria-live','polite');
     controls.append(progress);
-    player.append(controls); shell.append(player);
+    player.append(controls); main.append(player, header);
 
     const content = el('section','lx-workshop-content');
     content.setAttribute('aria-label','Current step');
@@ -238,7 +250,7 @@
       const status = el('p','lx-workshop-progress-status'); status.setAttribute('role','status');
       content.append(completion,status);
     }
-    shell.append(content);
+    main.append(content);
     const footer = el('footer','lx-navbar lx-practice-nav');
     const prev = el('button','lx-practice-prev','‹ Previous'); prev.type = 'button';
     prev.addEventListener('click',() => goStep(root,state.index - 1));
@@ -246,7 +258,7 @@
     navTitle.append(el('span','lx-practice-nav-count',''),document.createTextNode(' · '),el('span','lx-practice-nav-current',''));
     const next = el('button','lx-practice-next','Next ›'); next.type = 'button';
     next.addEventListener('click',() => goStep(root,state.index + 1));
-    footer.append(prev, navTitle, next); shell.append(footer);
+    footer.append(prev, navTitle, next); main.append(footer);
     return shell;
   }
 
@@ -266,7 +278,8 @@
         button.setAttribute('aria-current','step');
         const timeline = shell.querySelector('.lx-workshop-timeline');
         if (timeline && timeline.scrollWidth > timeline.clientWidth && typeof timeline.scrollTo === 'function') {
-          timeline.scrollTo({left: Math.max(0, button.parentElement.offsetLeft - timeline.clientWidth / 2 + button.offsetWidth / 2), behavior:'auto'});
+          const marker = button.getBoundingClientRect(), track = timeline.getBoundingClientRect();
+          timeline.scrollTo({left: Math.max(0, timeline.scrollLeft + marker.left - track.left - (track.width - marker.width) / 2), behavior:'auto'});
         }
       } else button.removeAttribute('aria-current');
     });
@@ -274,7 +287,7 @@
     if (position) position.textContent = total ? 'Step ' + pad(state.index + 1) + ' / ' + pad(total) : 'No steps';
     shell.querySelector('.lx-step-heading').textContent = title;
     const media = shell.querySelector('.lx-step-media');
-    media.replaceChildren(mediaNode(step));
+    media.replaceChildren(mediaNode({...step, title}));
     const caption = shell.querySelector('.lx-step-caption');
     caption.textContent = [stepKind(step),step.duration ? step.duration + ' min' : ''].filter(Boolean).join(' · ');
     const body = shell.querySelector('.lx-practice-right'); body.replaceChildren();
@@ -525,6 +538,15 @@
     root._lxPractice = state;
     const library = root.querySelector('[data-lx-practice-library]');
     if (library) {
+      library.querySelectorAll('.lx-media-card__visual img').forEach(img => {
+        const removeBroken = () => {
+          const card = img.closest('.lx-media-card');
+          const title = card && card.querySelector('.lx-media-card__title');
+          img.replaceWith(placeholderNode(title ? title.textContent : ''));
+        };
+        if (img.complete && !img.naturalWidth) removeBroken();
+        else img.addEventListener('error', removeBroken, {once: true});
+      });
       library.addEventListener('click', (event) => {
         const link = event.target.closest('[data-open-exercise]');
         if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
@@ -586,7 +608,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { stepKind, videoSource, mediaChoice, practiceURL, learnReturnURL, pad };
+    module.exports = { stepKind, videoSource, mediaChoice, mediaInitial, practiceURL, learnReturnURL, pad };
   }
   if (typeof document !== 'undefined') {
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
