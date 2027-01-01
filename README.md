@@ -2,7 +2,15 @@
 
 Practical art exercises linked to Lexicon art terms.
 
-Version **1.4.1**. Repository: https://github.com/alexrighetto/Lexicon-Exercises
+Version **1.5.0**. Repository: https://github.com/alexrighetto/Lexicon-Exercises
+
+## 1.5.0 — Sequential Workshop player
+
+- Replaces the three-panel layout with a responsive 16:9 media player, circular numbered step timeline, explicit completion checkmarks, previous/next and optional fullscreen.
+- Video takes priority in the media stage; images use the same stage, and text-only or unavailable media uses a bundled neutral studio photograph. A second reference image stays below video. Instructions are always outside the media stage.
+- PHP server rendering supports direct step links and the same timeline; JS enhances navigation, history, embedded playback and progress. Related terms and activity details are rendered only from the authorized workspace data. Native Theme 0.15.0 provides the dedicated single template.
+- All public membership, editorial REST and progress permissions stay unchanged. No ACF migration, database changes, external image requests or new endpoint.
+- Placeholder: original AI-generated atelier photograph (OpenAI image generation), optimized JPEG, 1280 × 720, decorative only.
 
 ## 1.4.1 — Native REST editorial authorization
 

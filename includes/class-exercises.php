@@ -643,6 +643,21 @@ final class Exercises {
             'difficulty'         => self::display_difficulty( $post_id, $allowed( 'difficulty' ) ),
             'steps'              => self::steps( $post_id ),
         );
+        $library_url = class_exists( '\\LexiconAtlas\\Workspace' ) && method_exists( '\\LexiconAtlas\\Workspace', 'page_url' ) ? \LexiconAtlas\Workspace::page_url( 'practice' ) : '';
+        $data['library_url'] = $library_url ?: ( function_exists( 'home_url' ) ? home_url( '/practice/' ) : '/practice/' );
+        $data['related_terms'] = array();
+        if ( $allowed( 'related_terms' ) ) {
+            $terms = self::value( 'related_terms', $post_id );
+            foreach ( is_array( $terms ) ? $terms : array() as $term ) {
+                $term_id = is_object( $term ) ? (int) ( $term->ID ?? 0 ) : ( is_numeric( $term ) ? (int) $term : 0 );
+                if ( $term_id <= 0 || ! function_exists( 'get_post' ) ) { continue; }
+                $related = get_post( $term_id );
+                if ( ! $related || 'publish' !== ( $related->post_status ?? '' ) || ! self::is_post_type( $related->post_type ?? '', 'art_term' ) ) { continue; }
+                $url = function_exists( 'get_permalink' ) ? self::safe_url( get_permalink( $term_id ) ) : '';
+                $label = trim( wp_strip_all_tags( (string) ( $related->post_title ?? '' ) ) );
+                if ( $url && $label ) { $data['related_terms'][] = array( 'title' => $label, 'url' => $url ); }
+            }
+        }
         $data['progress'] = self::progress_state( $post_id, $data['steps'] );
         if ( $data['progress']['available'] ) {
             foreach ( $data['steps'] as $index => &$step ) {
@@ -807,89 +822,69 @@ final class Exercises {
         return (bool) preg_match( '/\.(mp4|m4v|webm|ogv|ogg)$/i', $path );
     }
 
-    /** Server-rendered guided workspace for single exercise pages and no-JS fallback. */
+    /** Server-rendered sequential player. Client rendering uses the same authorized data. */
     public static function render_workspace( int $post_id ): string {
         $data = self::workspace_data( $post_id );
-        if ( ! $data ) {
-            return '';
-        }
+        if ( ! $data ) { return ''; }
         self::enqueue_assets();
         $steps = isset( $data['steps'] ) && is_array( $data['steps'] ) ? $data['steps'] : array();
-        $first = isset( $steps[0] ) ? $steps[0] : array();
         $total = count( $steps );
-        $number = $total > 0 ? 1 : 0;
-        $title = isset( $first['title'] ) && '' !== $first['title'] ? $first['title'] : ( $total > 0 ? 'Step 1' : 'No steps available' );
+        $requested = isset( $_GET['step'] ) && is_scalar( $_GET['step'] ) ? (int) $_GET['step'] : 1;
+        $number = $total ? max( 1, min( $total, $requested ) ) : 0;
+        $current = $number ? $steps[ $number - 1 ] : array();
+        $title = ! empty( $current['title'] ) ? $current['title'] : ( $number ? 'Step ' . $number : 'No steps available' );
+        $step_url = static function ( int $n ) use ( $data ): string {
+            return function_exists( 'add_query_arg' ) ? add_query_arg( 'step', $n ) : $data['url'] . ( false === strpos( $data['url'], '?' ) ? '?' : '&' ) . 'step=' . $n;
+        };
         $json = function_exists( 'wp_json_encode' ) ? wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) : json_encode( $data );
         $learn_url = class_exists( '\\LexiconAtlas\\Workspace' ) && method_exists( '\\LexiconAtlas\\Workspace', 'page_url' ) ? \LexiconAtlas\Workspace::page_url( 'learn' ) : '';
-        $html = '<div class="lx-practice-embedded" data-lx-practice-app data-seeded="1" data-endpoint="' . esc_url( self::rest_base_url() ) . '" data-learn-url="' . esc_url( $learn_url ) . '"' . self::nonce_attribute() . '>';
+        $html = '<div class="lx-scope lx-exercises lx-practice-app lx-practice-embedded" data-lx-practice-app data-seeded="1" data-endpoint="' . esc_url( self::rest_base_url() ) . '" data-learn-url="' . esc_url( $learn_url ) . '"' . self::nonce_attribute() . '>';
         $html .= '<script type="application/json" class="lx-practice-seed">' . $json . '</script>';
-        $html .= '<div class="lx-practice-workspace" data-lx-practice-workspace>';
-        $html .= '<div class="lx-practice-shell" data-lx-resizable="practice">';
-        $html .= '<aside class="lx-practice-left lx-panel" aria-label="Activity steps">';
-        $html .= '<a class="lx-practice-back" href="' . esc_url( $data['url'] ) . '">Activity overview</a>';
-        $html .= '<h1 class="lx-practice-title">' . esc_html( $data['title'] ) . '</h1>';
-        $meta = array();
-        if ( ! empty( $data['estimated_duration'] ) ) { $meta[] = esc_html( $data['estimated_duration'] ); }
-        if ( $total > 0 ) { $meta[] = esc_html( $total . ' ' . ( 1 === $total ? 'step' : 'steps' ) ); }
-        if ( $meta ) { $html .= '<p class="lx-practice-meta">' . implode( ' · ', $meta ) . '</p>'; }
-        $html .= '<ol class="lx-practice-steps">';
+        $html .= '<div class="lx-practice-workspace" data-lx-practice-workspace><div class="lx-practice-shell lx-workshop-shell">';
+        $html .= '<header class="lx-workshop-header"><a class="lx-practice-back" href="' . esc_url( $data['library_url'] ) . '">Back to Workshop</a><h1 class="lx-practice-title">' . esc_html( $data['title'] ) . '</h1>';
+        $meta = array_filter( array( $data['estimated_duration'], $data['difficulty'], $total ? $total . ( 1 === $total ? ' step' : ' steps' ) : '' ) );
+        if ( $meta ) { $html .= '<p class="lx-practice-meta">' . esc_html( implode( ' · ', $meta ) ) . '</p>'; }
+        if ( ! empty( $data['short_description'] ) ) { $html .= '<p class="lx-workshop-description">' . esc_html( $data['short_description'] ) . '</p>'; }
+        $details = '';
+        foreach ( array( 'safety_precautions' => 'Safety precautions', 'materials' => 'Materials', 'learning_objective' => 'Learning objective', 'evaluation_criteria' => 'Evaluation criteria' ) as $field => $label ) {
+            if ( ! empty( $data[ $field ] ) ) { $details .= '<details class="lx-workshop-details"' . ( 'safety_precautions' === $field ? ' open' : '' ) . '><summary>' . esc_html( $label ) . '</summary><p class="lx-practice-materials">' . nl2br( esc_html( $data[ $field ] ) ) . '</p></details>'; }
+        }
+        if ( $details ) { $html .= '<div class="lx-workshop-overview">' . $details . '</div>'; }
+        if ( ! empty( $data['related_terms'] ) ) {
+            $links = array();
+            foreach ( $data['related_terms'] as $term ) { $links[] = '<a href="' . esc_url( $term['url'] ) . '">' . esc_html( $term['title'] ) . '</a>'; }
+            $html .= '<p class="lx-workshop-related">Related: ' . implode( ' · ', $links ) . '</p>';
+        }
+        $html .= '</header><section class="lx-workshop-player" aria-label="Workshop player"><div class="lx-step-media">';
+        $direct = ! empty( $current['video'] ) && self::video_is_direct( $current['video'] );
+        if ( $direct ) {
+            $html .= '<video class="lx-step-video" controls playsinline preload="metadata" src="' . esc_url( $current['video'] ) . '"' . ( ! empty( $current['image'] ) ? ' poster="' . esc_url( $current['image'] ) . '"' : '' ) . '></video>';
+        } elseif ( ! empty( $current['image'] ) ) {
+            $html .= '<img class="lx-step-image" src="' . esc_url( $current['image'] ) . '" alt="' . esc_attr( $current['image_alt'] ?? '' ) . '">';
+        } else {
+            $html .= '<div class="lx-workshop-placeholder" aria-hidden="true"></div>';
+        }
+        if ( ! empty( $current['video'] ) && ! $direct ) { $html .= '<a class="lx-step-video-link" href="' . esc_url( $current['video'] ) . '" target="_blank" rel="noopener">Watch video demonstration ↗</a>'; }
+        $html .= '</div><div class="lx-workshop-controls"><div class="lx-workshop-control-line"><span class="lx-step-position">' . esc_html( $number ? sprintf( 'Step %02d / %02d', $number, $total ) : 'No steps' ) . '</span></div>';
+        $html .= '<ol class="lx-workshop-timeline lx-practice-steps" aria-label="Activity steps">';
+        $completed = $data['progress']['completed'] ?? array();
         foreach ( $steps as $index => $step ) {
-            $label = '' !== $step['title'] ? $step['title'] : 'Step ' . ( $index + 1 );
-            $html .= '<li><button type="button" class="lx-practice-step' . ( 0 === $index ? ' is-active' : '' ) . '" data-step-index="' . (int) $index . '"' . ( 0 === $index ? ' aria-current="step"' : '' ) . '>'
-                . '<span class="lx-step-number">' . esc_html( sprintf( '%02d', $index + 1 ) ) . '</span>'
-                . '<span class="lx-step-copy"><span class="lx-step-title">' . esc_html( $label ) . '</span><span class="lx-step-kind">' . esc_html( self::step_kind( $step ) ) . '</span></span></button></li>';
+            $n = $index + 1;
+            $label = ! empty( $step['title'] ) ? $step['title'] : 'Step ' . $n;
+            $done = in_array( $n, $completed, true );
+            $html .= '<li class="lx-workshop-marker"><a href="' . esc_url( $step_url( $n ) ) . '" class="lx-practice-step' . ( $n === $number ? ' is-active' : '' ) . ( $done ? ' is-completed' : '' ) . '"' . ( $n === $number ? ' aria-current="step"' : '' ) . ' aria-label="' . esc_attr( 'Step ' . $n . ': ' . $label . ( $done ? ', completed' : '' ) ) . '" title="' . esc_attr( $label ) . '"><span class="lx-step-number">' . esc_html( $done ? '✓' : (string) $n ) . '</span></a></li>';
         }
-        $html .= '</ol><div class="lx-panel-foot"><span class="lx-step-count">' . esc_html( $total > 0 ? 'Step 01 / ' . sprintf( '%02d', $total ) : 'No steps' ) . '</span></div></aside>';
-        $html .= '<div class="lx-splitter" role="separator" aria-orientation="vertical" aria-label="Resize step sequence" tabindex="0" data-resize="left"></div>';
-        $html .= '<main class="lx-practice-center lx-panel">';
-        $html .= '<div class="lx-step-topline"><span>' . esc_html( $total > 0 ? 'Step ' . sprintf( '%02d', $number ) . ' / ' . sprintf( '%02d', $total ) : 'Guided activity' ) . '</span></div>';
-        $html .= '<h2 class="lx-step-heading">' . esc_html( $title ) . '</h2>';
-        $html .= '<div class="lx-step-media">';
-        if ( ! empty( $first['video'] ) ) {
-            if ( self::video_is_direct( $first['video'] ) ) {
-                $html .= '<video class="lx-step-video" controls preload="metadata" src="' . esc_url( $first['video'] ) . '"></video>';
-            } else {
-                $html .= '<a class="lx-step-video-link" href="' . esc_url( $first['video'] ) . '" target="_blank" rel="noopener">Watch video demonstration ↗</a>';
-            }
-        }
-        if ( ! empty( $first['image'] ) ) {
-            $html .= '<figure class="lx-step-figure"><img class="lx-step-image" src="' . esc_url( $first['image'] ) . '" alt="' . esc_attr( isset( $first['image_alt'] ) ? $first['image_alt'] : '' ) . '" loading="eager"></figure>';
-        }
-        if ( empty( $first['video'] ) && empty( $first['image'] ) ) {
-            $body = ! empty( $first['instructions'] ) ? $first['instructions'] : '<p>Follow the instructions for this step.</p>';
-            $html .= '<div class="lx-step-text">' . $body . '</div>';
-        }
-        $html .= '</div>';
-        if ( ! empty( $first['image'] ) || ! empty( $first['video'] ) ) {
-            $html .= '<div class="lx-step-caption"><span>' . esc_html( self::step_kind( $first ) ) . '</span> · ' . esc_html( $data['title'] ) . '</div>';
-        }
-        $html .= '</main>';
-        $html .= '<div class="lx-splitter" role="separator" aria-orientation="vertical" aria-label="Resize instructions" tabindex="0" data-resize="right"></div>';
-        $html .= '<aside class="lx-practice-right lx-panel" aria-label="Step instructions and checkpoint">';
-        foreach ( array( 'learning_objective' => 'Learning Objective', 'safety_precautions' => 'Safety Precautions' ) as $field => $label ) {
-            if ( ! empty( $data[ $field ] ) ) {
-                $html .= '<section class="lx-practice-section"><h2>' . esc_html( $label ) . '</h2><p class="lx-practice-materials">' . nl2br( esc_html( $data[ $field ] ) ) . '</p></section>';
-            }
-        }
-        if ( ! empty( $first['instructions'] ) ) {
-            $html .= '<section class="lx-practice-section"><h2>Instructions</h2><div class="lx-step-instructions">' . $first['instructions'] . '</div></section>';
-        }
-        if ( ! empty( $data['materials'] ) ) {
-            $html .= '<section class="lx-practice-section"><h2>Materials</h2><p class="lx-practice-materials">' . nl2br( esc_html( $data['materials'] ) ) . '</p></section>';
-        }
-        if ( ! empty( $data['evaluation_criteria'] ) ) {
-            $html .= '<section class="lx-practice-section"><h2>Evaluation Criteria</h2><p class="lx-practice-materials">' . nl2br( esc_html( $data['evaluation_criteria'] ) ) . '</p></section>';
-        }
-        if ( ! empty( $first['checkpoint'] ) ) {
-            $html .= '<section class="lx-checkpoint"><h2>Before moving on</h2><p>' . nl2br( esc_html( $first['checkpoint'] ) ) . '</p></section>';
-        }
-        $html .= '</aside></div>';
-        $html .= '<footer class="lx-navbar lx-practice-nav">';
-        $html .= '<button type="button" class="lx-practice-prev" disabled><span aria-hidden="true">‹</span> Previous</button>';
-        $html .= '<div class="lx-practice-nav-title"><span class="lx-practice-nav-count">' . esc_html( $total > 0 ? sprintf( '%02d', $number ) . ' / ' . sprintf( '%02d', $total ) : '' ) . '</span> · <span class="lx-practice-nav-current">' . esc_html( $title ) . '</span></div>';
-        $html .= '<button type="button" class="lx-practice-next"' . ( $number >= $total ? ' disabled' : '' ) . '>Next <span aria-hidden="true">›</span></button>';
-        $html .= '</footer></div></div>';
-        return $html;
+        $html .= '</ol></div></section><section class="lx-workshop-content" aria-label="Current step"><h2 class="lx-step-heading">' . esc_html( $title ) . '</h2>';
+        if ( $number ) { $html .= '<p class="lx-step-caption">' . esc_html( self::step_kind( $current ) . ( ! empty( $current['duration'] ) ? ' · ' . $current['duration'] . ' min' : '' ) ) . '</p>'; }
+        $html .= '<div class="lx-practice-right">';
+        if ( ! empty( $current['instructions'] ) ) { $html .= '<div class="lx-step-instructions">' . $current['instructions'] . '</div>'; }
+        if ( $direct && ! empty( $current['image'] ) ) { $html .= '<figure class="lx-workshop-reference"><img src="' . esc_url( $current['image'] ) . '" alt="' . esc_attr( $current['image_alt'] ?? '' ) . '" loading="lazy"></figure>'; }
+        if ( ! empty( $current['checkpoint'] ) ) { $html .= '<section class="lx-checkpoint"><h3>Before moving on</h3><p>' . esc_html( $current['checkpoint'] ) . '</p></section>'; }
+        $html .= '</div></section><footer class="lx-navbar lx-practice-nav">';
+        $html .= $number > 1 ? '<a class="lx-practice-prev" href="' . esc_url( $step_url( $number - 1 ) ) . '">‹ Previous</a>' : '<button class="lx-practice-prev" disabled>‹ Previous</button>';
+        $html .= '<div class="lx-practice-nav-title"><span class="lx-practice-nav-count">' . esc_html( $number ? sprintf( '%02d / %02d', $number, $total ) : '' ) . '</span> · <span class="lx-practice-nav-current">' . esc_html( $title ) . '</span></div>';
+        $html .= $number && $number < $total ? '<a class="lx-practice-next" href="' . esc_url( $step_url( $number + 1 ) ) . '">Next ›</a>' : '<button class="lx-practice-next" disabled>Next ›</button>';
+        return $html . '</footer></div></div></div>';
     }
 
     /**
@@ -1293,126 +1288,13 @@ final class Exercises {
     }
 
     public static function render_single( int $post_id ): string {
-        if ( ! self::can_view( $post_id ) ) {
-            return '';
-        }
+        if ( ! self::can_view( $post_id ) ) { return ''; }
         self::protect_page_cache();
-        self::enqueue_assets();
-        $lemma = Authorization::lemma_allowed( $post_id );
-        $allowed = static function ( string $name ) use ( $post_id, $lemma ): bool {
-            return isset( self::FIELDS[ $name ] ) && Authorization::allows( self::FIELDS[ $name ], $post_id, true, $lemma );
-        };
-        $parts = array();
-        $plain = static function ( $value ): string {
-            return is_scalar( $value ) ? trim( wp_strip_all_tags( (string) $value ) ) : '';
-        };
-
-        if ( $allowed( 'short_description' ) ) {
-            $text = $plain( self::value( 'short_description', $post_id ) );
-            if ( '' !== $text ) {
-                $parts[] = '<p class="lx-exercises-description">' . esc_html( $text ) . '</p>';
-            }
-        }
-
-        $facts = array();
-        if ( $allowed( 'estimated_duration' ) ) {
-            $duration = $plain( self::value( 'estimated_duration', $post_id ) );
-            if ( '' !== $duration ) {
-                $facts[] = '<div><dt>' . esc_html( 'Estimated duration' ) . '</dt><dd>' . esc_html( $duration ) . '</dd></div>';
-            }
-        }
-        $difficulty = self::display_difficulty( $post_id, $allowed( 'difficulty' ) );
-        if ( '' !== $difficulty ) {
-            $facts[] = '<div><dt>' . esc_html( 'Difficulty' ) . '</dt><dd>' . esc_html( ucfirst( $difficulty ) ) . '</dd></div>';
-        }
-        foreach ( array( 'exercise_type' => 'Activity Type', 'medium' => 'Medium', 'skill' => 'Skill', 'subject' => 'Subject' ) as $name => $heading ) {
-            if ( ! $allowed( $name ) ) {
-                continue;
-            }
-            $names = self::term_names( $name, $post_id );
-            if ( count( $names ) > 0 ) {
-                $facts[] = '<div><dt>' . esc_html( $heading ) . '</dt><dd>' . esc_html( implode( ', ', $names ) ) . '</dd></div>';
-            }
-        }
-        if ( $facts ) {
-            $parts[] = '<dl class="lx-key-facts lx-exercises-facts">' . implode( '', $facts ) . '</dl>';
-        }
-
-        if ( $allowed( 'learning_objective' ) ) {
-            $text = $plain( self::value( 'learning_objective', $post_id ) );
-            if ( '' !== $text ) {
-                $parts[] = '<h2 class="lx-exercises-section-title">' . esc_html( 'Learning Objective' ) . '</h2>'
-                    . '<p class="lx-exercises-text">' . nl2br( esc_html( $text ) ) . '</p>';
-            }
-        }
-
         $workspace = self::render_workspace( $post_id );
-        if ( '' !== $workspace ) {
-            $parts[] = $workspace;
-        }
-
-        if ( $allowed( 'reference_images' ) ) {
-            $images = self::value( 'reference_images', $post_id );
-            $figures = '';
-            if ( is_array( $images ) ) {
-                foreach ( $images as $image ) {
-                    $url = '';
-                    $alt = '';
-                    if ( is_array( $image ) ) {
-                        $url = isset( $image['url'] ) && is_scalar( $image['url'] ) ? trim( (string) $image['url'] ) : '';
-                        $alt = isset( $image['alt'] ) && is_scalar( $image['alt'] ) ? trim( (string) $image['alt'] ) : '';
-                    } elseif ( is_numeric( $image ) && function_exists( 'wp_get_attachment_url' ) ) {
-                        $url = (string) wp_get_attachment_url( (int) $image );
-                        $alt = function_exists( 'get_post_meta' ) ? (string) get_post_meta( (int) $image, '_wp_attachment_image_alt', true ) : '';
-                    } elseif ( is_string( $image ) ) {
-                        $url = trim( $image );
-                    }
-                    if ( '' === $url ) {
-                        continue;
-                    }
-                    $figures .= '<figure class="lx-exercises-figure"><img src="' . esc_url( $url ) . '" alt="' . esc_attr( $alt ) . '" loading="lazy"></figure>';
-                }
-            }
-            if ( '' !== $figures ) {
-                $parts[] = '<h2 class="lx-exercises-section-title">' . esc_html( 'Reference Images' ) . '</h2>'
-                    . '<div class="lx-grid lx-grid--2 lx-exercises-images">' . $figures . '</div>';
-            }
-        }
-
-        if ( $allowed( 'related_terms' ) ) {
-            $terms = self::value( 'related_terms', $post_id );
-            $links = '';
-            if ( is_array( $terms ) ) {
-                foreach ( $terms as $term ) {
-                    $id = 0;
-                    $title = '';
-                    if ( is_object( $term ) && isset( $term->ID ) ) {
-                        $id = (int) $term->ID;
-                        $title = isset( $term->post_title ) ? (string) $term->post_title : '';
-                    } elseif ( is_numeric( $term ) ) {
-                        $id = (int) $term;
-                        $title = function_exists( 'get_the_title' ) ? (string) get_the_title( $id ) : '';
-                    }
-                    if ( $id <= 0 || '' === trim( $title ) ) {
-                        continue;
-                    }
-                    $url = function_exists( 'get_permalink' ) ? get_permalink( $id ) : '';
-                    if ( is_string( $url ) && '' !== $url ) {
-                        $links .= '<li><a href="' . esc_url( $url ) . '">' . esc_html( $title ) . '</a></li>';
-                    } else {
-                        $links .= '<li>' . esc_html( $title ) . '</li>';
-                    }
-                }
-            }
-            if ( '' !== $links ) {
-                $parts[] = '<h2 class="lx-exercises-section-title">' . esc_html( 'Related Art Terms' ) . '</h2>'
-                    . '<ul class="lx-list lx-list--bullet lx-exercises-terms">' . $links . '</ul>';
-            }
-        }
-
+        if ( '' === $workspace ) { return ''; }
         $header = class_exists( '\\LexiconAtlas\\Workspace' ) && method_exists( '\\LexiconAtlas\\Workspace', 'header' )
             ? \LexiconAtlas\Workspace::header( 'practice' ) : '';
-        return $header . '<div class="lx-scope lx-exercises lx-exercises-single">' . implode( '', $parts ) . '</div>';
+        return $header . '<div class="lx-scope lx-exercises lx-exercises-single">' . $workspace . '</div>';
     }
 
     public static function enqueue_assets(): void {

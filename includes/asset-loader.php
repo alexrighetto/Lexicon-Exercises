@@ -55,7 +55,7 @@ function lexicon_exercises_enqueue_assets(): void {
 
     $src = plugin_dir_url( LEN_FILE ) . 'assets/exercises.css';
     $js  = plugin_dir_url( LEN_FILE ) . 'assets/practice.js';
-    $ver = defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.4.0';
+    $ver = defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.5.0';
 
     if ( function_exists( 'lexicon_asset_register' ) ) {
         lexicon_asset_register( 'lexicon-exercises', array(
