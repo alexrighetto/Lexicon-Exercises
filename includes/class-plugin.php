@@ -79,7 +79,7 @@ final class LEN_Plugin {
         \LexiconCore\ModuleRegistry::register( array(
             'id'          => 'lexicon-exercises',
             'name'        => 'Lexicon Workshop',
-            'version'     => defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.3.1',
+            'version'     => defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.4.0',
             'description' => 'Practical learning activities linked to Lexicon terms.',
             'core_min'    => self::CORE_MIN,
             'plugin_file' => 'lexicon-exercises/lexicon-exercises.php',
@@ -347,7 +347,7 @@ final class LEN_Plugin {
             }
         }
         if ( defined( 'LEN_FILE' ) && function_exists( 'plugin_dir_url' ) && function_exists( 'wp_enqueue_style' ) ) {
-            $version = defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.3.1';
+            $version = defined( 'LEN_VERSION' ) ? LEN_VERSION : '1.4.0';
             wp_enqueue_style( 'lexicon-exercises', plugin_dir_url( LEN_FILE ) . 'assets/exercises.css', array(), $version );
             if ( function_exists( 'wp_enqueue_script' ) ) {
                 wp_enqueue_script( 'lexicon-exercises-practice', plugin_dir_url( LEN_FILE ) . 'assets/practice.js', $deps, $version, true );

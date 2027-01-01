@@ -2,9 +2,9 @@
 
 Practical art exercises linked to Lexicon art terms.
 
-Version **1.3.0**. Repository: https://github.com/alexrighetto/Lexicon-Exercises
+Version **1.4.0**. Repository: https://github.com/alexrighetto/Lexicon-Exercises
 
-## Workshop (next release, development branch)
+## 1.4.0 — Lexicon Workshop
 
 The existing Exercises plugin becomes Workshop in public presentation. An activity is still a `lexicon_exercise`. The existing `exercise_type` taxonomy is now labeled Activity Type; keep all existing terms, and add Exercise, Procedure, Experiment, Observation and Project as editorial terms. No new CPT or taxonomy is registered in PHP.
 
