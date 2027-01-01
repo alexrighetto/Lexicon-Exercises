@@ -1065,14 +1065,26 @@ final class Exercises {
     /**
      * Remove denied fields from exercise REST responses. A visitor who cannot
      * view any exercise field receives only the minimal baseline object.
+     * Authenticated editorial REST requests may read the fields WordPress
+     * and ACF expose for editing, independent of consumer membership policies.
      */
     public static function rest_prepare( $response, $post = null, $request = null ) {
-        unset( $request );
         if ( ! is_object( $post ) || ! isset( $post->post_type ) || ! self::is_post_type( $post->post_type, 'lexicon_exercise' ) ) {
             return $response;
         }
         $id = isset( $post->ID ) ? (int) $post->ID : 0;
         if ( $id <= 0 ) {
+            return $response;
+        }
+        // WordPress authorizes edit context per post. Never infer editorial
+        // access from a logged-in user, an admin screen, or context alone.
+        if ( is_object( $request ) && method_exists( $request, 'get_param' )
+            && 'edit' === $request->get_param( 'context' )
+            && function_exists( 'is_user_logged_in' ) && is_user_logged_in()
+            && function_exists( 'current_user_can' ) && current_user_can( 'edit_post', $id ) ) {
+            if ( is_object( $response ) && method_exists( $response, 'header' ) ) {
+                $response->header( 'Cache-Control', 'private, no-store' );
+            }
             return $response;
         }
         $data = is_object( $response ) && method_exists( $response, 'get_data' ) ? $response->get_data() : array();
