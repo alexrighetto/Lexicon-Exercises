@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 global.window = { location: { href: 'https://example.test/practice/' }, origin: 'https://example.test' };
-const { stepKind, videoSource, mediaChoice, practiceURL, learnReturnURL, pad } = require('../assets/practice.js');
+const { stepKind, videoSource, mediaChoice, mediaInitial, practiceURL, learnReturnURL, pad } = require('../assets/practice.js');
 
 assert.equal(stepKind({ title: 'Observe', image: 'https://example.test/a.jpg' }), 'Reference image');
 assert.equal(stepKind({ title: 'Watch', video: 'https://example.test/a.mp4' }), 'Video demonstration');
@@ -33,3 +33,8 @@ assert.equal(mediaChoice({video:'https://example.test/a.mp4',image:'https://exam
 assert.equal(mediaChoice({video:'https://example.test/watch'}), 'placeholder');
 assert.equal(mediaChoice({video:'javascript:alert(1)'}), 'placeholder');
 assert.equal(practiceURL('https://example.test/exercise/test/',501,{fromLesson:''},2,false),'https://example.test/exercise/test/?step=3');
+
+assert.equal(mediaInitial('Prepare the pigment'), 'P');
+assert.equal(mediaInitial('  Ébauche'), 'É');
+assert.equal(mediaInitial('…'), '•');
+assert.equal(mediaInitial('6 steps'), '6');

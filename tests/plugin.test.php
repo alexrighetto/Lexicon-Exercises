@@ -152,8 +152,8 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
 
     // Header and lifecycle hooks.
     $header = file_get_contents( dirname( __DIR__ ) . '/lexicon-exercises.php' );
-    ok( false !== strpos( $header, 'Version: 1.5.0' ), 'Header version is 1.5.0' );
-    same( '1.5.0', LEN_VERSION, 'Version constant matches header' );
+    ok( false !== strpos( $header, 'Version: 1.6.0' ), 'Header version is 1.6.0' );
+    same( '1.6.0', LEN_VERSION, 'Version constant matches header' );
     ok( false !== strpos( $header, 'Requires at least: 6.2' ), 'WordPress minimum is declared' );
     ok( false !== strpos( $header, 'Requires PHP: 7.4' ), 'PHP minimum is declared' );
     ok( false !== strpos( $header, 'Lexicon-Core-Min: 0.5.0' ), 'Core minimum is declared' );
@@ -175,7 +175,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( isset( $modules['lexicon-exercises'] ), 'Module is registered with Core' );
     $module = $modules['lexicon-exercises'];
     same( 'Lexicon Workshop', $module['name'], 'Module name' );
-    same( '1.5.0', $module['version'], 'Module version' );
+    same( '1.6.0', $module['version'], 'Module version' );
     same( 'lexicon-exercises/lexicon-exercises.php', $module['plugin_file'], 'Module plugin file' );
     same( 'active', $module['status'], 'Module status' );
     same( 70, $module['order'], 'Module order' );
@@ -424,7 +424,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( false !== strpos( $single, 'https://example.test/img/impasto.jpg' ), 'Single reference image' );
     ok( false !== strpos( $single, '45 minutes' ) && false !== stripos( $single, 'Intermediate' ), 'Single duration and difficulty' );
     ok( false !== strpos( $single, 'Related:' ) && false !== strpos( $single, 'Impasto' ) && false !== strpos( $single, 'Brushwork' ), 'Player includes authorized related term links' );
-    same( 1, substr_count( $single, 'class="lx-workshop-player"' ), 'Single presents exactly one player' );
+    same( 1, substr_count( $single, 'class="lx-workshop-player lx-media-player"' ), 'Single presents exactly one player' );
     $GLOBALS['len_singular'] = null;
 
     // Empty fields hide their sections on single pages.
@@ -515,7 +515,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( false !== strpos( $practice, 'Spread thick paint with a palette knife.' ), 'Practice card shows the short description' );
     ok( false !== strpos( $practice, 'Intermediate' ) && false !== strpos( $practice, '45 minutes' ), 'Practice card shows difficulty and duration' );
     ok( false !== strpos( $practice, 'Dry Brush Warmup' ), 'Practice library lists all accessible exercises' );
-    ok( false !== strpos( $practice, 'lx-grid lx-grid--3 lx-practice-grid' ), 'Practice cards use the responsive Design System grid' );
+    ok( false !== strpos( $practice, 'lx-practice-grid lx-carousel' ), 'Practice cards use the responsive Design System carousel' );
     ok( defined( 'DONOTCACHEPAGE' ) && ! empty( $GLOBALS['len_nocache'] ), 'Practice library requests private cache headers' );
     ok( in_array( 'litespeed_control_set_nocache', $GLOBALS['len_actions_fired'] ?? array(), true ), 'Practice library clears LiteSpeed cache' );
 
@@ -746,15 +746,19 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     $GLOBALS['len_fields'][501]['exercise_steps'][] = array( 'step_title' => 'Read', 'step_instructions' => '<p>Text-only instructions</p>' );
     $_GET['step'] = 3;
     $text_only = \LexiconExercises\Exercises::render_workspace( 501 );
-    ok( false !== strpos( $text_only, 'Step 03 / 03' ) && false !== strpos( $text_only, 'lx-workshop-placeholder' ), 'Text-only deep link renders the media placeholder' );
+    ok( false !== strpos( $text_only, 'Step 03 / 03' ) && false !== strpos( $text_only, 'lx-media-placeholder' ), 'Text-only deep link renders the media placeholder' );
     ok( false !== strpos( $text_only, 'Text-only instructions' ) && false !== strpos( $text_only, 'aria-current="step"' ), 'Server-rendered deep link includes current instructions and marker' );
     unset( $_GET['step'] );
-    ok( file_exists( dirname( __DIR__ ) . '/assets/workshop-placeholder.jpg' ), 'Local placeholder image is packaged' );
+    ok( false !== strpos( $text_only, 'class="lx-media-placeholder" aria-hidden="true">R</div>' ), 'Text-only step uses its initial' );
+    ok( false === strpos( $text_only, 'workshop-placeholder.jpg' ), 'No generic photograph used for text-only steps' );
+    ok( strpos( $markup, '<section class="lx-workshop-player lx-media-player"') < strpos( $markup, '<h1 class="lx-practice-title">' ), 'Player precedes the activity title' );
+    ok( false !== strpos( $markup, 'lx-media-layout__main' ) && false !== strpos( $markup, 'lx-step-nav__track' ), 'Player composes Core media layout and sequence components' );
+    ok( false !== strpos( $practice, 'lx-media-card--overlay-mobile' ) && false !== strpos( $practice, 'lx-control-rail' ), 'Workshop explorer composes opt-in cards and filters' );
     $GLOBALS['len_fields'][501] = $legacy_fields;
 
     // Practice client behavior and scoped responsive styling contracts.
     $practice_js = file_get_contents( dirname( __DIR__ ) . '/assets/practice.js' );
-    foreach ( array( 'function mediaNode', 'function buildShell', 'function paintStep', 'function loadExercise', 'function practiceURL', 'function learnReturnURL', 'function readContext', 'pushState', 'popstate', 'AbortController', 'lx-workshop-timeline', 'mediaChoice', 'lx-workshop-placeholder' ) as $needle ) {
+    foreach ( array( 'function mediaNode', 'function buildShell', 'function paintStep', 'function loadExercise', 'function practiceURL', 'function learnReturnURL', 'function readContext', 'pushState', 'popstate', 'AbortController', 'lx-workshop-timeline', 'mediaChoice', 'lx-media-placeholder' ) as $needle ) {
         if ( 'AbortController' === $needle ) { continue; }
         ok( false !== strpos( $practice_js, $needle ), 'Practice client contains ' . $needle );
     }
@@ -763,7 +767,7 @@ require_once dirname( __DIR__ ) . '/lexicon-exercises.php';
     ok( false !== strpos( $practice_js, 'The activity could not be loaded' ) && false !== strpos( $practice_js, 'You do not have access to this activity.' ), 'Practice client has loading and authorization error states' );
     $practice_css = file_get_contents( dirname( __DIR__ ) . '/assets/exercises.css' );
     ok( false !== strpos( $practice_css, '.lx-practice-app .lx-workshop-shell' ) && false !== strpos( $practice_css, 'var(--lx-color-accent)' ), 'Practice workspace styles are scoped and use Core tokens' );
-    ok( false !== strpos( $practice_css, '.lx-practice-app .lx-workshop-timeline' ) && false !== strpos( $practice_css, 'overflow-x:auto' ), 'Mobile Practice keeps the step sequence visible' );
+    ok( false === strpos( $practice_css, 'workshop-placeholder.jpg' ) && false === strpos( $practice_css, '.lx-practice-app .lx-workshop-timeline' ), 'Workshop delegates timeline and placeholder presentation to Core' );
     ok( false !== strpos( $practice_css, 'position:sticky;bottom:0' ), 'Mobile Practice keeps navigation persistent' );
 
     if ( $failures > 0 ) {
